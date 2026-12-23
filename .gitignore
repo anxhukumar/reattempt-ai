@@ -1,1 +1,29 @@
-project-info
+# Reference brief & sample data
+project-info/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Go binaries & test artifacts
+bin/
+*.exe
+*.test
+*.out
+coverage.html
+
+# Local runtime / DB data
+data/
+postgres-data/
+*.db
+*.db-shm
+*.db-wal
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
