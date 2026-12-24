@@ -145,16 +145,13 @@ func (s *Syncer) BackfillOpenNDRs(ctx context.Context) error {
 }
 
 // StartBackgroundSync runs startup backfill once, then polls periodically as webhook backup.
-func (s *Syncer) StartBackgroundSync(ctx context.Context, pollInterval time.Duration) {
-	if pollInterval <= 0 {
-		pollInterval = defaultPollInterval
-	}
+func (s *Syncer) StartBackgroundSync(ctx context.Context) {
 
 	if err := s.BackfillOpenNDRs(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		s.logger.Error("initial backfill failed; backup poller will keep retrying", "err", err)
 	}
 
-	ticker := time.NewTicker(pollInterval)
+	ticker := time.NewTicker(defaultPollInterval)
 	defer ticker.Stop()
 
 	for {

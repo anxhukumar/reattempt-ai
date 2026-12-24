@@ -13,6 +13,7 @@ import (
 	"github.com/anxhukumar/reattempt-ai/internal/config"
 	"github.com/anxhukumar/reattempt-ai/internal/logging"
 	"github.com/anxhukumar/reattempt-ai/internal/store"
+	"github.com/anxhukumar/reattempt-ai/internal/tms"
 )
 
 func main() {
@@ -40,8 +41,15 @@ func main() {
 	defer store.Close()
 	logger.Info("Database connected and migrations applied")
 
+	// Initialize rate-limited TMS client and syncer.
+	tmsClient := tms.NewDelliveryClient(cfg.TMSBaseURL, cfg.TMSAPIKey, logger)
+	syncer := tms.NewSyncer(tmsClient, store, logger)
+
+	// Run initial open-NDR backfill and backup polling loop in the background.
+	go syncer.StartBackgroundSync(ctx)
+
 	// Build API server + routes.
-	apiSrv := api.NewServer(cfg, logger, store)
+	apiSrv := api.NewServer(cfg, logger, store, syncer)
 	serv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiSrv.Routes(),

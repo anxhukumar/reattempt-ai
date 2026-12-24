@@ -17,6 +17,9 @@ type Config struct {
 
 	DbURL         string
 	MigrationsDir string
+
+	TMSBaseURL string
+	TMSAPIKey  string
 }
 
 // Load fetches all the configurations and returns all of it as a config struct.
@@ -33,6 +36,9 @@ func Load() *Config {
 
 		DbURL:         getEnv("DB_URL"),
 		MigrationsDir: "internal/store/migrations",
+
+		TMSBaseURL: getEnv("TMS_BASE_URL"),
+		TMSAPIKey:  getEnv("TMS_API_KEY"),
 	}
 
 	return &cfg
