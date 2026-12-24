@@ -32,7 +32,7 @@ func Load() *Config {
 		IsProduction: envBool("IS_PRODUCTION"),
 
 		DbURL:         getEnv("DB_URL"),
-		MigrationsDir: "",
+		MigrationsDir: "internal/store/migrations",
 	}
 
 	return &cfg
