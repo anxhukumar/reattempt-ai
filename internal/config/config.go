@@ -15,7 +15,8 @@ type Config struct {
 
 	IsProduction bool
 
-	DbURL string
+	DbURL         string
+	MigrationsDir string
 }
 
 // Load fetches all the configurations and returns all of it as a config struct.
@@ -30,7 +31,8 @@ func Load() *Config {
 
 		IsProduction: envBool("IS_PRODUCTION"),
 
-		DbURL: getEnv("DB_URL"),
+		DbURL:         getEnv("DB_URL"),
+		MigrationsDir: "",
 	}
 
 	return &cfg

@@ -12,6 +12,7 @@ import (
 	"github.com/anxhukumar/reattempt-ai/internal/api"
 	"github.com/anxhukumar/reattempt-ai/internal/config"
 	"github.com/anxhukumar/reattempt-ai/internal/logging"
+	"github.com/anxhukumar/reattempt-ai/internal/store"
 )
 
 func main() {
@@ -30,8 +31,17 @@ func main() {
 	// Load logger.
 	logger := logging.NewLogger(cfg)
 
+	// Connect to Postgres and run SQL migrations.
+	store, err := store.New(ctx, cfg.DbURL, cfg.MigrationsDir)
+	if err != nil {
+		logger.Error("Failed to initialize database store", "err", err)
+		os.Exit(1)
+	}
+	defer store.Close()
+	logger.Info("Database connected and migrations applied")
+
 	// Build API server + routes.
-	apiSrv := api.NewServer(cfg, logger)
+	apiSrv := api.NewServer(cfg, logger, store)
 	serv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiSrv.Routes(),
