@@ -16,8 +16,7 @@ bin/
 coverage.html
 
 # Local runtime / DB data
-data/
-postgres-data/
+db/
 *.db
 *.db-shm
 *.db-wal
