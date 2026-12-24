@@ -30,7 +30,7 @@ func Load() *Config {
 
 		IsProduction: envBool("IS_PRODUCTION"),
 
-		DbURL: getEnv("DB"),
+		DbURL: getEnv("DB_URL"),
 	}
 
 	return &cfg
