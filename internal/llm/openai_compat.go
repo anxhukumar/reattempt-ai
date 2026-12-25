@@ -17,12 +17,14 @@ func (e *HTTPError) Error() string {
 	return fmt.Sprintf("llm provider %s returned %d: %s", e.Provider, e.StatusCode, e.Body)
 }
 
+// OpenAICompatClient sends requests to providers that support the OpenAI-compatible API.
 type OpenAICompatClient struct {
 	cfg        config.LLMProviderConfig
 	usdToINR   float64
 	httpClient *http.Client
 }
 
+// NewOpenAICompatClient creates an LLM client with provider settings and an HTTP timeout.
 func NewOpenAICompatClient(cfg config.LLMProviderConfig, usdToINR float64) *OpenAICompatClient {
 	if usdToINR <= 0 {
 		usdToINR = 85.0
@@ -36,8 +38,10 @@ func NewOpenAICompatClient(cfg config.LLMProviderConfig, usdToINR float64) *Open
 	}
 }
 
+// Name returns the configured name of the LLM provider.
 func (c *OpenAICompatClient) Name() string { return c.cfg.Name }
 
+// Chat sends a chat request to the provider and returns its response with token usage and estimated cost.
 func (c *OpenAICompatClient) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
 	payload := map[string]any{
 		"model":       c.cfg.Model,

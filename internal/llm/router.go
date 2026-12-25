@@ -10,6 +10,7 @@ import (
 	"github.com/anxhukumar/reattempt-ai/internal/config"
 )
 
+// NewRouter creates an LLM router with the configured providers and daily call limit.
 func NewRouter(cfgs []config.LLMProviderConfig, usdToINR float64, maxDailyCalls int, logger *slog.Logger) *Router {
 	slots := make([]*providerSlot, 0, len(cfgs))
 	for _, c := range cfgs {
@@ -25,6 +26,7 @@ func NewRouter(cfgs []config.LLMProviderConfig, usdToINR float64, maxDailyCalls 
 	}
 }
 
+// CallsToday returns the number of LLM calls made today.
 func (r *Router) CallsToday() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -32,6 +34,7 @@ func (r *Router) CallsToday() int {
 	return r.dailyCalls
 }
 
+// rotateDayLocked resets the daily call counter when the UTC date changes.
 func (r *Router) rotateDayLocked() {
 	today := time.Now().UTC().Format("2006-01-02")
 	if r.dailyResetDayKey != today {
@@ -40,6 +43,7 @@ func (r *Router) rotateDayLocked() {
 	}
 }
 
+// Chat sends a request through available providers, falling back to others when a provider fails.
 func (r *Router) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
 	r.mu.Lock()
 	r.rotateDayLocked()
@@ -82,6 +86,7 @@ func (r *Router) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, erro
 	return nil, fmt.Errorf("all llm providers failed: %w", lastErr)
 }
 
+// markFailure puts a failed provider into cooldown based on the type of error.
 func (r *Router) markFailure(slot *providerSlot, err error) {
 	var httpErr *HTTPError
 	cooldown := 30 * time.Second
