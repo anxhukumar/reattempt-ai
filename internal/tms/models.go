@@ -39,14 +39,47 @@ type OrderItem struct {
 	Qty  int    `json:"qty"`
 }
 
-// NDRListPage is a paginated response.
 type NDRListPage struct {
 	Items    []NDREvent
 	NextPage *int
 }
 
-// TransportClient is the provider-agnostic boundary.
+type ReattemptRequest struct {
+	Date string `json:"date"` // YYYY-MM-DD (IST)
+	Slot string `json:"slot"` // morning | afternoon | evening
+	Note string `json:"note"`
+}
+
+type UpdateAddressRequest struct {
+	Line1    string `json:"line1"`
+	Landmark string `json:"landmark"`
+	City     string `json:"city"`
+	Pincode  string `json:"pincode"`
+}
+
+type PincodeResult struct {
+	Pincode     string `json:"pincode"`
+	Serviceable bool   `json:"serviceable"`
+	City        string `json:"city,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+}
+
+type SandboxNDRRequest struct {
+	ReasonCode   string `json:"reason_code"`
+	Language     string `json:"language,omitempty"`
+	CustomerName string `json:"customer_name,omitempty"`
+}
+
+// TransportClient is the provider-agnostic boundary implemented by DelliveryClient and SimulatorTMSClient.
 type TransportClient interface {
 	ListOpenNDRs(ctx context.Context, apiKey string, page, perPage int) (*NDRListPage, error)
+	GetNDRByAWB(ctx context.Context, apiKey, awb string) (*NDREvent, error)
 	GetShipmentRaw(ctx context.Context, apiKey, awb string) (json.RawMessage, error)
+	CheckPincode(ctx context.Context, apiKey, pincode string) (*PincodeResult, error)
+	ScheduleReattempt(ctx context.Context, apiKey, awb string, req ReattemptRequest, idempotencyKey string) (json.RawMessage, error)
+	UpdateAddress(ctx context.Context, apiKey, awb string, req UpdateAddressRequest, idempotencyKey string) (json.RawMessage, error)
+	SwitchToPrepaid(ctx context.Context, apiKey, awb, idempotencyKey string) (json.RawMessage, error)
+	MarkRTO(ctx context.Context, apiKey, awb, reason, idempotencyKey string) (json.RawMessage, error)
+	OptOut(ctx context.Context, apiKey, awb, idempotencyKey string) (json.RawMessage, error)
+	CreateSandboxNDR(ctx context.Context, apiKey string, req SandboxNDRRequest) (*NDREvent, error)
 }
