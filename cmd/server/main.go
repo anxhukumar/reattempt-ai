@@ -12,6 +12,7 @@ import (
 	"github.com/anxhukumar/reattempt-ai/internal/agent"
 	"github.com/anxhukumar/reattempt-ai/internal/api"
 	"github.com/anxhukumar/reattempt-ai/internal/config"
+	"github.com/anxhukumar/reattempt-ai/internal/crypto"
 	"github.com/anxhukumar/reattempt-ai/internal/llm"
 	"github.com/anxhukumar/reattempt-ai/internal/logging"
 	"github.com/anxhukumar/reattempt-ai/internal/realtime"
@@ -20,9 +21,11 @@ import (
 )
 
 func main() {
+	// Root context canceled on SIGINT/SIGTERM so background workers and HTTP shutdown coordinate.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Core config, structured logger, and Postgres connection (with migrations).
 	cfg := config.Load()
 	logger := logging.NewLogger(cfg)
 
@@ -34,6 +37,7 @@ func main() {
 	defer store.Close()
 	logger.Info("Database connected and migrations applied")
 
+	// Select TMS adapter: in-memory simulator for offline/demo mode, Dellivery HTTP client otherwise.
 	var tmsClient tms.TransportClient
 	if cfg.TMSMode == "simulator" {
 		logger.Info("Running in TMS_MODE=simulator")
@@ -42,15 +46,24 @@ func main() {
 		tmsClient = tms.NewDelliveryClient(cfg.TMSBaseURL, cfg.TMSAPIKey, logger)
 	}
 
+	// Start background NDR polling/backfill only when talking to the live Dellivery TMS.
 	syncer := tms.NewSyncer(tmsClient, store, logger)
 	if cfg.TMSMode == "dellivery" {
 		go syncer.StartBackgroundSync(ctx)
 	}
 
+	// Wire the AI stack: cipher, Postgres repo, multi-provider LLM router, SSE broker, and agent engine.
+	cipher, err := crypto.NewCipher(cfg.EncryptionKey)
+	if err != nil {
+		logger.Error("Failed to initialize encryption cipher", "err", err)
+		os.Exit(1)
+	}
+	agentRepo := agent.NewPostgresRepo(store)
 	llmRouter := llm.NewRouter(cfg.LLMProviders, cfg.USDToINR, cfg.MaxDailyLLMCalls, logger)
 	broker := realtime.NewBroker()
-	eng := agent.NewEngine(store, tmsClient, llmRouter, cfg, broker, logger)
+	eng := agent.NewEngine(agentRepo, tmsClient, llmRouter, cipher, broker, logger)
 
+	// Build and start the HTTP server with bounded header timeouts.
 	apiSrv := api.NewServer(cfg, logger, store, syncer, tmsClient, eng, broker, llmRouter)
 	serv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -67,6 +80,7 @@ func main() {
 		close(serverErr)
 	}()
 
+	// Block until either the listener crashes or a shutdown signal arrives, then drain cleanly.
 	select {
 	case err := <-serverErr:
 		if err != nil {

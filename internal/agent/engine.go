@@ -11,11 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anxhukumar/reattempt-ai/internal/config"
 	"github.com/anxhukumar/reattempt-ai/internal/crypto"
 	"github.com/anxhukumar/reattempt-ai/internal/llm"
 	"github.com/anxhukumar/reattempt-ai/internal/realtime"
-	"github.com/anxhukumar/reattempt-ai/internal/store"
 	"github.com/anxhukumar/reattempt-ai/internal/tms"
 )
 
@@ -30,23 +28,15 @@ type Engine struct {
 }
 
 func NewEngine(
-	store *store.Store,
+	repo Repository,
 	tmsClient tms.TransportClient,
 	llmClient llm.Client,
-	cfg *config.Config,
+	cipher *crypto.Cipher,
 	broker *realtime.Broker,
 	logger *slog.Logger,
 ) *Engine {
-
-	// This cipher will be used to encypt TMS keys
-	cipher, err := crypto.NewCipher(cfg.EncryptionKey)
-	if err != nil {
-		logger.Error("Failed to initialize encryption cipher", "err", err)
-		return nil
-	}
-
 	return &Engine{
-		repo:   NewPostgresRepo(store),
+		repo:   repo,
 		tms:    tmsClient,
 		llm:    llmClient,
 		cipher: cipher,
@@ -531,8 +521,9 @@ func (e *Engine) dispatchTool(
 		}
 		args.Line1 = strings.TrimSpace(redactor.RestoreTokens(args.Line1))
 		args.Landmark = strings.TrimSpace(redactor.RestoreTokens(args.Landmark))
+		args.City = strings.TrimSpace(redactor.RestoreTokens(args.City))
 		if args.City == "" {
-			args.City = strings.TrimSpace(redactor.RestoreTokens(args.City))
+			args.City = s.AddressCity
 		}
 		if args.Line1 == "" || args.Landmark == "" || len(strings.TrimSpace(args.Pincode)) != 6 {
 			return `{"ok":false,"error":"line1, landmark, and 6-digit pincode are all required"}`
