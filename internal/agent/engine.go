@@ -11,9 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anxhukumar/reattempt-ai/internal/config"
 	"github.com/anxhukumar/reattempt-ai/internal/crypto"
 	"github.com/anxhukumar/reattempt-ai/internal/llm"
 	"github.com/anxhukumar/reattempt-ai/internal/realtime"
+	"github.com/anxhukumar/reattempt-ai/internal/store"
 	"github.com/anxhukumar/reattempt-ai/internal/tms"
 )
 
@@ -28,15 +30,23 @@ type Engine struct {
 }
 
 func NewEngine(
-	repo Repository,
+	store *store.Store,
 	tmsClient tms.TransportClient,
 	llmClient llm.Client,
-	cipher *crypto.Cipher,
+	cfg *config.Config,
 	broker *realtime.Broker,
 	logger *slog.Logger,
 ) *Engine {
+
+	// This cipher will be used to encypt TMS keys
+	cipher, err := crypto.NewCipher(cfg.EncryptionKey)
+	if err != nil {
+		logger.Error("Failed to initialize encryption cipher", "err", err)
+		return nil
+	}
+
 	return &Engine{
-		repo:   repo,
+		repo:   NewPostgresRepo(store),
 		tms:    tmsClient,
 		llm:    llmClient,
 		cipher: cipher,
