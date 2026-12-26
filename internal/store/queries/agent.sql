@@ -83,12 +83,13 @@ WHERE awb = $1;
 
 -- name: UpdateConversationState :one
 UPDATE conversations
-SET language       = $2,
-    status         = $3,
-    pending_action = $4,
-    last_outcome   = COALESCE($5, last_outcome),
-    total_cost_inr = total_cost_inr + $6,
-    updated_at     = NOW()
+SET language        = $2,
+    status          = $3,
+    pending_action  = $4,
+    last_outcome    = COALESCE($5, last_outcome),
+    total_cost_inr  = total_cost_inr + $6,
+    unit_tokens_enc = $7,
+    updated_at      = NOW()
 WHERE id = $1
 RETURNING *;
 
