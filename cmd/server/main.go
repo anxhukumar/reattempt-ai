@@ -65,6 +65,7 @@ func main() {
 
 	// Build and start the HTTP server with bounded header timeouts.
 	apiSrv := api.NewServer(cfg, logger, store, syncer, tmsClient, eng, broker, llmRouter)
+	defer apiSrv.Close()
 	serv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           apiSrv.Routes(),

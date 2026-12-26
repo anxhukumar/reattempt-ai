@@ -9,21 +9,80 @@ import (
 )
 
 type ipRateLimiter struct {
-	mu      sync.Mutex
-	buckets map[string][]time.Time
-	limit   int
-	window  time.Duration
+	mu       sync.Mutex
+	buckets  map[string][]time.Time
+	limit    int
+	window   time.Duration
+	stopCh   chan struct{}
+	stopOnce sync.Once
 }
 
 func newIPRateLimiter(limit int, window time.Duration) *ipRateLimiter {
-	return &ipRateLimiter{
+	l := &ipRateLimiter{
 		buckets: make(map[string][]time.Time),
 		limit:   limit,
 		window:  window,
+		stopCh:  make(chan struct{}),
+	}
+
+	// Only spawn the background cleaner when rate limiting is active.
+	if limit > 0 && window > 0 {
+		cleanupInterval := window * 2
+		if cleanupInterval < time.Minute {
+			cleanupInterval = time.Minute
+		}
+		go l.cleanupLoop(cleanupInterval)
+	}
+
+	return l
+}
+
+// Stop halts the background stale-IP cleanup goroutine (safe to call multiple times).
+func (l *ipRateLimiter) Stop() {
+	if l == nil {
+		return
+	}
+	l.stopOnce.Do(func() {
+		close(l.stopCh)
+	})
+}
+
+func (l *ipRateLimiter) cleanupLoop(interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			l.cleanup()
+		case <-l.stopCh:
+			return
+		}
 	}
 }
 
-// TODO: Implement cleaner for stale IP's.
+// cleanup removes IPs whose latest request has aged past the sliding window.
+func (l *ipRateLimiter) cleanup() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	cutoff := time.Now().Add(-l.window)
+	deleted := 0
+
+	for ip, ts := range l.buckets {
+		// Timestamps are appended chronologically; if the newest one is expired, all are expired.
+		if len(ts) == 0 || !ts[len(ts)-1].After(cutoff) {
+			delete(l.buckets, ip)
+			deleted++
+		}
+	}
+
+	// Reallocate an empty map so Go can reclaim previously grown map buckets.
+	if deleted > 0 && len(l.buckets) == 0 {
+		l.buckets = make(map[string][]time.Time)
+	}
+}
+
 func (l *ipRateLimiter) allow(ip string) bool {
 	if l.limit <= 0 {
 		return true
@@ -40,10 +99,8 @@ func (l *ipRateLimiter) allow(ip string) bool {
 		i++
 	}
 
-	// Allocate a fresh backing array.
+	// Allocate a fresh backing array so expired timestamps don't pin old memory.
 	keep := make([]time.Time, len(ts)-i, len(ts)-i+1)
-
-	// Copy only valid timestamps.
 	copy(keep, ts[i:])
 
 	if len(keep) >= l.limit {
