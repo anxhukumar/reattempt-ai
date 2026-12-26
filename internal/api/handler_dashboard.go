@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// GET /api/kpis
+// HandlerKPIs aggregates NDR outcome counts, rescue rate, cost-per-rescue, and today's LLM call count for the dashboard cards.
 func (s *Server) HandlerKPIs(w http.ResponseWriter, r *http.Request) {
 	stats, err := s.Store.Queries.GetKPIStats(r.Context())
 	if err != nil {
@@ -40,6 +42,8 @@ func (s *Server) HandlerKPIs(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GET /api/shipments
+// HandlerListShipments returns a paginated, filtered list of NDR shipments for the ops queue.
 func (s *Server) HandlerListShipments(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -73,6 +77,8 @@ func (s *Server) HandlerListShipments(w http.ResponseWriter, r *http.Request) {
 	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"shipments": rows})
 }
 
+// GET /api/shipments/{awb}
+// HandlerGetShipmentDetail fetches a single shipment along with its timeline, scrubbed conversation (no encrypted keys/tokens), and chat messages.
 func (s *Server) HandlerGetShipmentDetail(w http.ResponseWriter, r *http.Request) {
 	awb := r.PathValue("awb")
 	shipment, err := s.Store.Queries.GetShipmentByAWB(r.Context(), awb)
@@ -90,7 +96,7 @@ func (s *Server) HandlerGetShipmentDetail(w http.ResponseWriter, r *http.Request
 	var convResp any
 	var msgs []db.Message
 	if conv, err := s.Store.Queries.GetConversationByAWB(r.Context(), awb); err == nil {
-		// Never expose encrypted TMS key to frontend.
+		// Never expose encrypted TMS key or PII unit-token maps to the frontend.
 		conv.TmsApiKeyEnc = nil
 		conv.UnitTokensEnc = nil
 		convResp = conv
@@ -105,7 +111,8 @@ func (s *Server) HandlerGetShipmentDetail(w http.ResponseWriter, r *http.Request
 	})
 }
 
-// POST /api/shipments/{awb}/simulate — starts outreach on demand for dashboard.
+// POST /api/shipments/{awb}/simulate
+// HandlerStartSimulation starts AI outreach on demand for a shipment so it can be simulated in the dashboard.
 func (s *Server) HandlerStartSimulation(w http.ResponseWriter, r *http.Request) {
 	awb := r.PathValue("awb")
 	conv, msgs, err := s.Agent.StartConversation(r.Context(), awb, "", false)
@@ -119,7 +126,8 @@ func (s *Server) HandlerStartSimulation(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// POST /api/conversations/{id}/messages — Customer POV sends a message.
+// POST /api/conversations/{id}/messages
+// HandlerDashboardCustomerMessage submits a customer-POV chat turn to the agent engine and returns updated conversation state, messages, and any executed action.
 func (s *Server) HandlerDashboardCustomerMessage(w http.ResponseWriter, r *http.Request) {
 	convID := r.PathValue("id")
 	var req struct {
@@ -146,7 +154,8 @@ func (s *Server) HandlerDashboardCustomerMessage(w http.ResponseWriter, r *http.
 	})
 }
 
-// POST /api/conversations/{id}/ops-messages — Ops POV sends a human reply.
+// POST /api/conversations/{id}/ops-messages
+// HandlerOpsMessage posts a human ops reply into an active conversation from the dashboard.
 func (s *Server) HandlerOpsMessage(w http.ResponseWriter, r *http.Request) {
 	convID := r.PathValue("id")
 	var req struct {
@@ -165,6 +174,7 @@ func (s *Server) HandlerOpsMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/shipments/{awb}/takeover
+// HandlerToggleTakeover switches human takeover on or off for a shipment so ops can pause or resume AI replies.
 func (s *Server) HandlerToggleTakeover(w http.ResponseWriter, r *http.Request) {
 	awb := r.PathValue("awb")
 	var req struct {
@@ -182,7 +192,8 @@ func (s *Server) HandlerToggleTakeover(w http.ResponseWriter, r *http.Request) {
 	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"awb": sh.AWB, "human_takeover": sh.HumanTakeover})
 }
 
-// POST /api/shipments/{awb}/no-reply-timeout — Demo button for max-1 reminder & ops escalation.
+// POST /api/shipments/{awb}/no-reply-timeout
+// HandlerSimulateNoReply triggers the no-reply check (max-1 reminder or ops escalation) for demo testing.
 func (s *Server) HandlerSimulateNoReply(w http.ResponseWriter, r *http.Request) {
 	awb := r.PathValue("awb")
 	conv, err := s.Store.Queries.GetConversationByAWB(r.Context(), awb)
@@ -198,7 +209,8 @@ func (s *Server) HandlerSimulateNoReply(w http.ResponseWriter, r *http.Request) 
 	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"outcome": outcome, "message": msg})
 }
 
-// POST /api/shipments/{awb}/reset — Resets one shipment's chat & status while keeping NDR data.
+// POST /api/shipments/{awb}/reset
+// HandlerResetSingleSimulation clears one shipment's conversation, TMS ledger entries, and non-ingest timeline events while resetting its status.
 func (s *Server) HandlerResetSingleSimulation(w http.ResponseWriter, r *http.Request) {
 	awb := r.PathValue("awb")
 	err := s.Store.WithTx(r.Context(), func(q *db.Queries) error {
@@ -220,7 +232,8 @@ func (s *Server) HandlerResetSingleSimulation(w http.ResponseWriter, r *http.Req
 	_ = RespondWithJSON(w, http.StatusOK, map[string]string{"status": "reset", "awb": awb})
 }
 
-// POST /api/admin/reset-simulations — Resets ALL chats & lifecycle statuses, preserving all ingested NDRs.
+// POST /api/admin/reset-simulations
+// HandlerResetAllSimulations wipes all simulated conversations, ledgers, and lifecycle states (protected by X-Admin-Token) while preserving ingested NDRs.
 func (s *Server) HandlerResetAllSimulations(w http.ResponseWriter, r *http.Request) {
 	if s.Cfg.AdminToken != "" && r.Header.Get("X-Admin-Token") != s.Cfg.AdminToken {
 		RespondWithWarn(w, s.Logger, "unauthorized admin reset attempt", "unauthorized", nil, http.StatusUnauthorized)
@@ -245,7 +258,8 @@ func (s *Server) HandlerResetAllSimulations(w http.ResponseWriter, r *http.Reque
 	_ = RespondWithJSON(w, http.StatusOK, map[string]string{"status": "all_simulations_reset"})
 }
 
-// POST /api/sandbox/ndr — Live demo trigger to mint a fresh NDR via TMS sandbox and ingest it immediately.
+// POST /api/sandbox/ndr
+// HandlerCreateDemoNDR mints a fresh NDR in the TMS sandbox and immediately ingests it into Postgres for live demos.
 func (s *Server) HandlerCreateDemoNDR(w http.ResponseWriter, r *http.Request) {
 	var req tms.SandboxNDRRequest
 	if err := DecodeJson(w, r, &req); err != nil {
@@ -265,7 +279,8 @@ func (s *Server) HandlerCreateDemoNDR(w http.ResponseWriter, r *http.Request) {
 	_ = RespondWithJSON(w, http.StatusCreated, evt)
 }
 
-// Per-brand config endpoints.
+// GET /api/brands
+// HandlerListBrands returns all per-brand agent configuration overrides.
 func (s *Server) HandlerListBrands(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.Store.Queries.ListBrandConfigs(r.Context())
 	if err != nil {
@@ -275,6 +290,8 @@ func (s *Server) HandlerListBrands(w http.ResponseWriter, r *http.Request) {
 	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"brands": rows})
 }
 
+// PUT /api/brands/{brand}
+// HandlerUpsertBrand creates or updates per-brand rules (prepaid switching, max reattempt days, support contact, and custom tone).
 func (s *Server) HandlerUpsertBrand(w http.ResponseWriter, r *http.Request) {
 	brand := r.PathValue("brand")
 	var req struct {
