@@ -1,0 +1,305 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/anxhukumar/reattempt-ai/internal/llm"
+	"github.com/anxhukumar/reattempt-ai/internal/store/db"
+	"github.com/anxhukumar/reattempt-ai/internal/tms"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func (s *Server) HandlerKPIs(w http.ResponseWriter, r *http.Request) {
+	stats, err := s.Store.Queries.GetKPIStats(r.Context())
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed fetching kpis", err, http.StatusInternalServerError)
+		return
+	}
+	totalResolvedBase := stats.RescuedCount + stats.RtoCount + stats.EscalatedCount + stats.OptedOutCount
+	var rescueRate, costPerRescue float64
+	if totalResolvedBase > 0 {
+		rescueRate = (float64(stats.RescuedCount) / float64(totalResolvedBase)) * 100.0
+	}
+	if stats.RescuedCount > 0 {
+		costPerRescue = stats.TotalCostInr / float64(stats.RescuedCount)
+	}
+
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{
+		"open":                stats.OpenCount,
+		"rescued":             stats.RescuedCount,
+		"rto":                 stats.RtoCount,
+		"escalated":           stats.EscalatedCount,
+		"opted_out":           stats.OptedOutCount,
+		"rescue_rate_pct":     rescueRate,
+		"total_cost_inr":      stats.TotalCostInr,
+		"cost_per_rescue_inr": costPerRescue,
+		"llm_calls_today":     s.LLMRouter.CallsToday(),
+	})
+}
+
+func (s *Server) HandlerListShipments(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+
+	optText := func(v string) pgtype.Text {
+		if v == "" {
+			return pgtype.Text{}
+		}
+		return pgtype.Text{String: v, Valid: true}
+	}
+
+	rows, err := s.Store.Queries.ListShipmentsFiltered(r.Context(), db.ListShipmentsFilteredParams{
+		NdrStatus:  optText(q.Get("status")),
+		ReasonCode: optText(q.Get("reason_code")),
+		Brand:      optText(q.Get("brand")),
+		Search:     optText(q.Get("search")),
+		Limit:      int32(limit),
+		Offset:     int32(offset),
+	})
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed listing shipments", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"shipments": rows})
+}
+
+func (s *Server) HandlerGetShipmentDetail(w http.ResponseWriter, r *http.Request) {
+	awb := r.PathValue("awb")
+	shipment, err := s.Store.Queries.GetShipmentByAWB(r.Context(), awb)
+	if errors.Is(err, pgx.ErrNoRows) {
+		RespondWithWarn(w, s.Logger, "shipment not found", "shipment not found", err, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed getting shipment", err, http.StatusInternalServerError)
+		return
+	}
+
+	timeline, _ := s.Store.Queries.ListTimelineByAWB(r.Context(), awb)
+
+	var convResp any
+	var msgs []db.Message
+	if conv, err := s.Store.Queries.GetConversationByAWB(r.Context(), awb); err == nil {
+		// Never expose encrypted TMS key to frontend.
+		conv.TmsApiKeyEnc = nil
+		conv.UnitTokensEnc = nil
+		convResp = conv
+		msgs, _ = s.Store.Queries.ListMessagesByConversation(r.Context(), conv.ID)
+	}
+
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{
+		"shipment":     shipment,
+		"conversation": convResp,
+		"messages":     msgs,
+		"timeline":     timeline,
+	})
+}
+
+// POST /api/shipments/{awb}/simulate — starts outreach on demand for dashboard.
+func (s *Server) HandlerStartSimulation(w http.ResponseWriter, r *http.Request) {
+	awb := r.PathValue("awb")
+	conv, msgs, err := s.Agent.StartConversation(r.Context(), awb, "", false)
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed starting simulation", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{
+		"conversation": conv,
+		"messages":     msgs,
+	})
+}
+
+// POST /api/conversations/{id}/messages — Customer POV sends a message.
+func (s *Server) HandlerDashboardCustomerMessage(w http.ResponseWriter, r *http.Request) {
+	convID := r.PathValue("id")
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := DecodeJson(w, r, &req); err != nil || req.Text == "" {
+		RespondWithWarn(w, s.Logger, "invalid chat message", "text is required", err, http.StatusBadRequest)
+		return
+	}
+
+	res, err := s.Agent.HandleCustomerMessage(r.Context(), convID, req.Text)
+	if err != nil {
+		if errors.Is(err, llm.ErrDailyBudgetExceeded) {
+			RespondWithWarn(w, s.Logger, "daily llm budget hit", "Daily demo AI quota reached; try again tomorrow", err, http.StatusTooManyRequests)
+			return
+		}
+		RespondWithError(w, s.Logger, "failed handling customer message", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{
+		"conversation":    res.Conversation,
+		"messages":        res.Messages,
+		"executed_action": res.ExecutedAction,
+	})
+}
+
+// POST /api/conversations/{id}/ops-messages — Ops POV sends a human reply.
+func (s *Server) HandlerOpsMessage(w http.ResponseWriter, r *http.Request) {
+	convID := r.PathValue("id")
+	var req struct {
+		Text string `json:"text"`
+	}
+	if err := DecodeJson(w, r, &req); err != nil || req.Text == "" {
+		RespondWithWarn(w, s.Logger, "invalid ops message", "text is required", err, http.StatusBadRequest)
+		return
+	}
+	msg, err := s.Agent.HandleOpsMessage(r.Context(), convID, req.Text)
+	if err != nil {
+		RespondWithWarn(w, s.Logger, "failed sending ops reply", err.Error(), err, http.StatusBadRequest)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"message": msg})
+}
+
+// POST /api/shipments/{awb}/takeover
+func (s *Server) HandlerToggleTakeover(w http.ResponseWriter, r *http.Request) {
+	awb := r.PathValue("awb")
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := DecodeJson(w, r, &req); err != nil {
+		RespondWithWarn(w, s.Logger, "invalid takeover body", "invalid JSON", err, http.StatusBadRequest)
+		return
+	}
+	sh, err := s.Agent.ToggleHumanTakeover(r.Context(), awb, req.Enabled)
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed toggling takeover", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"awb": sh.AWB, "human_takeover": sh.HumanTakeover})
+}
+
+// POST /api/shipments/{awb}/no-reply-timeout — Demo button for max-1 reminder & ops escalation.
+func (s *Server) HandlerSimulateNoReply(w http.ResponseWriter, r *http.Request) {
+	awb := r.PathValue("awb")
+	conv, err := s.Store.Queries.GetConversationByAWB(r.Context(), awb)
+	if err != nil {
+		RespondWithWarn(w, s.Logger, "conversation not started", "start simulation first", err, http.StatusBadRequest)
+		return
+	}
+	outcome, msg, err := s.Agent.TriggerNoReplyCheck(r.Context(), conv.ID)
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed no-reply check", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"outcome": outcome, "message": msg})
+}
+
+// POST /api/shipments/{awb}/reset — Resets one shipment's chat & status while keeping NDR data.
+func (s *Server) HandlerResetSingleSimulation(w http.ResponseWriter, r *http.Request) {
+	awb := r.PathValue("awb")
+	err := s.Store.WithTx(r.Context(), func(q *db.Queries) error {
+		if err := q.DeleteConversationByAWB(r.Context(), awb); err != nil {
+			return err
+		}
+		if err := q.DeleteTMSLedgerByAWB(r.Context(), awb); err != nil {
+			return err
+		}
+		if err := q.DeleteNonIngestTimelineByAWB(r.Context(), awb); err != nil {
+			return err
+		}
+		return q.ResetShipmentStateByAWB(r.Context(), awb)
+	})
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed resetting shipment simulation", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]string{"status": "reset", "awb": awb})
+}
+
+// POST /api/admin/reset-simulations — Resets ALL chats & lifecycle statuses, preserving all ingested NDRs.
+func (s *Server) HandlerResetAllSimulations(w http.ResponseWriter, r *http.Request) {
+	if s.Cfg.AdminToken != "" && r.Header.Get("X-Admin-Token") != s.Cfg.AdminToken {
+		RespondWithWarn(w, s.Logger, "unauthorized admin reset attempt", "unauthorized", nil, http.StatusUnauthorized)
+		return
+	}
+	err := s.Store.WithTx(r.Context(), func(q *db.Queries) error {
+		if err := q.DeleteAllConversations(r.Context()); err != nil {
+			return err
+		}
+		if err := q.DeleteAllTMSLedger(r.Context()); err != nil {
+			return err
+		}
+		if err := q.DeleteAllNonIngestTimeline(r.Context()); err != nil {
+			return err
+		}
+		return q.ResetAllShipmentStates(r.Context())
+	})
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed resetting all simulations", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]string{"status": "all_simulations_reset"})
+}
+
+// POST /api/sandbox/ndr — Live demo trigger to mint a fresh NDR via TMS sandbox and ingest it immediately.
+func (s *Server) HandlerCreateDemoNDR(w http.ResponseWriter, r *http.Request) {
+	var req tms.SandboxNDRRequest
+	if err := DecodeJson(w, r, &req); err != nil {
+		RespondWithWarn(w, s.Logger, "invalid demo ndr payload", "invalid JSON", err, http.StatusBadRequest)
+		return
+	}
+	evt, err := s.TMSClient.CreateSandboxNDR(r.Context(), "", req)
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed creating sandbox ndr", err, http.StatusBadGateway)
+		return
+	}
+	_, err = s.Syncer.IngestNDR(r.Context(), *evt, "demo_trigger")
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed ingesting created sandbox ndr", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusCreated, evt)
+}
+
+// Per-brand config endpoints.
+func (s *Server) HandlerListBrands(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.Store.Queries.ListBrandConfigs(r.Context())
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed listing brand configs", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, map[string]any{"brands": rows})
+}
+
+func (s *Server) HandlerUpsertBrand(w http.ResponseWriter, r *http.Request) {
+	brand := r.PathValue("brand")
+	var req struct {
+		AllowPrepaidSwitch bool   `json:"allow_prepaid_switch"`
+		MaxReattemptDays   int32  `json:"max_reattempt_days"`
+		SupportContact     string `json:"support_contact"`
+		CustomTone         string `json:"custom_tone"`
+	}
+	if err := DecodeJson(w, r, &req); err != nil {
+		RespondWithWarn(w, s.Logger, "invalid brand config", "invalid JSON", err, http.StatusBadRequest)
+		return
+	}
+	if req.MaxReattemptDays <= 0 {
+		req.MaxReattemptDays = 3
+	}
+	row, err := s.Store.Queries.UpsertBrandConfig(r.Context(), db.UpsertBrandConfigParams{
+		Brand:              brand,
+		AllowPrepaidSwitch: req.AllowPrepaidSwitch,
+		MaxReattemptDays:   req.MaxReattemptDays,
+		SupportContact:     req.SupportContact,
+		CustomTone:         req.CustomTone,
+	})
+	if err != nil {
+		RespondWithError(w, s.Logger, "failed saving brand config", err, http.StatusInternalServerError)
+		return
+	}
+	_ = RespondWithJSON(w, http.StatusOK, row)
+}
