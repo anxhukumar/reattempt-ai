@@ -107,8 +107,8 @@ func (e *Engine) StartConversation(ctx context.Context, awb, rawTMSKey string, i
 	_ = e.repo.InsertTimeline(ctx, awb, "conversation.started", "system",
 		fmt.Sprintf("Outreach started (%s)", lang), map[string]any{"conversation_id": conv.ID, "language": lang})
 
-	e.publishConv(conv.ID, "message.created", msg)
-	e.publishGlobal("shipment.updated", map[string]any{"awb": awb, "conversation_id": conv.ID})
+	e.publishConv(conv.ID, realtime.EventMessageCreated, msg)
+	e.publishGlobal(realtime.EventShipmentUpdated, map[string]any{"awb": awb, "conversation_id": conv.ID})
 
 	return conv, []Message{*msg}, nil
 }
@@ -153,7 +153,7 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 	if err != nil {
 		return nil, fmt.Errorf("save customer message: %w", err)
 	}
-	e.publishConv(conv.ID, "message.created", custMsg)
+	e.publishConv(conv.ID, realtime.EventMessageCreated, custMsg)
 
 	// If human ops has taken over (including escalated threads), AI stays silent so ops can reply directly.
 	if shipment.HumanTakeover {
@@ -196,8 +196,8 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 		if err != nil {
 			return nil, err
 		}
-		e.publishConv(conv.ID, "message.created", replyMsg)
-		e.publishGlobal("shipment.updated", map[string]any{"awb": shipment.AWB, "ndr_status": "opted_out"})
+		e.publishConv(conv.ID, realtime.EventMessageCreated, replyMsg)
+		e.publishGlobal(realtime.EventShipmentUpdated, map[string]any{"awb": shipment.AWB, "ndr_status": "opted_out"})
 
 		return &TurnResult{
 			Conversation:   conv,
@@ -219,7 +219,7 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 		if err != nil {
 			return nil, err
 		}
-		e.publishConv(conv.ID, "message.created", replyMsg)
+		e.publishConv(conv.ID, realtime.EventMessageCreated, replyMsg)
 		return &TurnResult{
 			Conversation: conv,
 			Messages:     []Message{*replyMsg},
@@ -240,7 +240,7 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 			return nil, err
 		}
 		_ = e.repo.InsertTimeline(ctx, shipment.AWB, "guardrail.prompt_abuse", "system", "Blocked off-topic/code-gen prompt pre-LLM", nil)
-		e.publishConv(conv.ID, "message.created", replyMsg)
+		e.publishConv(conv.ID, realtime.EventMessageCreated, replyMsg)
 		return &TurnResult{
 			Conversation:   conv,
 			Messages:       []Message{*replyMsg},
@@ -275,8 +275,8 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 		if err != nil {
 			return nil, err
 		}
-		e.publishConv(conv.ID, "message.created", replyMsg)
-		e.publishGlobal("shipment.updated", map[string]any{"awb": shipment.AWB, "ndr_status": "escalated", "human_takeover": true})
+		e.publishConv(conv.ID, realtime.EventMessageCreated, replyMsg)
+		e.publishGlobal(realtime.EventShipmentUpdated, map[string]any{"awb": shipment.AWB, "ndr_status": "escalated", "human_takeover": true})
 		return &TurnResult{
 			Conversation: conv,
 			Messages:     []Message{*replyMsg},
@@ -389,8 +389,8 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 	}
 	result.Messages = []Message{*agentMsg}
 
-	e.publishConv(conv.ID, "message.created", agentMsg)
-	e.publishGlobal("shipment.updated", map[string]any{"awb": shipment.AWB, "last_outcome": result.ExecutedAction})
+	e.publishConv(conv.ID, realtime.EventMessageCreated, agentMsg)
+	e.publishGlobal(realtime.EventShipmentUpdated, map[string]any{"awb": shipment.AWB, "last_outcome": result.ExecutedAction})
 
 	return result, nil
 }
@@ -420,7 +420,7 @@ func (e *Engine) HandleOpsMessage(ctx context.Context, convID, text string) (*Me
 		return nil, err
 	}
 	_ = e.repo.InsertTimeline(ctx, conv.AWB, "ops.reply", "ops", "Ops agent sent manual reply", nil)
-	e.publishConv(conv.ID, "message.created", msg)
+	e.publishConv(conv.ID, realtime.EventMessageCreated, msg)
 	return msg, nil
 }
 
@@ -436,9 +436,9 @@ func (e *Engine) ToggleHumanTakeover(ctx context.Context, awb string, enabled bo
 	}
 	_ = e.repo.InsertTimeline(ctx, awb, "human.takeover", "ops", summary, map[string]any{"enabled": enabled})
 	if conv, err := e.repo.GetConversationByAWB(ctx, awb); err == nil {
-		e.publishConv(conv.ID, "takeover.changed", map[string]any{"awb": awb, "human_takeover": enabled})
+		e.publishConv(conv.ID, realtime.EventTakeoverChanged, map[string]any{"awb": awb, "human_takeover": enabled})
 	}
-	e.publishGlobal("shipment.updated", map[string]any{"awb": awb, "human_takeover": enabled})
+	e.publishGlobal(realtime.EventShipmentUpdated, map[string]any{"awb": awb, "human_takeover": enabled})
 	return s, nil
 }
 
@@ -470,7 +470,7 @@ func (e *Engine) TriggerNoReplyCheck(ctx context.Context, convID string) (string
 			return "", nil, err
 		}
 		_ = e.repo.InsertTimeline(ctx, shipment.AWB, "reminder.sent", "system", "Sent 1 of 1 allowed no-reply reminder", nil)
-		e.publishConv(conv.ID, "message.created", msg)
+		e.publishConv(conv.ID, realtime.EventMessageCreated, msg)
 		return "reminded", msg, nil
 	}
 
@@ -478,8 +478,8 @@ func (e *Engine) TriggerNoReplyCheck(ctx context.Context, convID string) (string
 	_, _ = e.repo.UpdateShipmentLifecycle(ctx, shipment.AWB, "escalated", "", false, true)
 	_, _ = e.repo.UpdateConversationState(ctx, conv.ID, conv.Language, "escalated", nil, "no_reply", 0, nil)
 	_ = e.repo.InsertTimeline(ctx, shipment.AWB, "ops.escalated", "system", "Escalated to Gurugram NDR desk after 1 unanswered reminder", nil)
-	e.publishConv(conv.ID, "takeover.changed", map[string]any{"awb": shipment.AWB, "human_takeover": true, "ndr_status": "escalated"})
-	e.publishGlobal("shipment.updated", map[string]any{"awb": shipment.AWB, "ndr_status": "escalated"})
+	e.publishConv(conv.ID, realtime.EventTakeoverChanged, map[string]any{"awb": shipment.AWB, "human_takeover": true, "ndr_status": "escalated"})
+	e.publishGlobal(realtime.EventShipmentUpdated, map[string]any{"awb": shipment.AWB, "ndr_status": "escalated"})
 	return "escalated", nil, nil
 }
 
@@ -728,15 +728,15 @@ func (e *Engine) decryptKey(enc []byte) (string, error) {
 	return e.cipher.Decrypt(enc)
 }
 
-func (e *Engine) publishConv(convID, evtType string, payload any) {
+func (e *Engine) publishConv(convID string, evtType realtime.EventType, payload any) {
 	if e.broker != nil {
-		e.broker.Publish("conv:"+convID, realtime.Event{Type: evtType, Payload: payload})
+		e.broker.Publish(realtime.ConvTopic(convID), realtime.Event{Type: evtType, Payload: payload})
 	}
 }
 
-func (e *Engine) publishGlobal(evtType string, payload any) {
+func (e *Engine) publishGlobal(evtType realtime.EventType, payload any) {
 	if e.broker != nil {
-		e.broker.Publish("global", realtime.Event{Type: evtType, Payload: payload})
+		e.broker.Publish(realtime.TopicGlobal, realtime.Event{Type: evtType, Payload: payload})
 	}
 }
 

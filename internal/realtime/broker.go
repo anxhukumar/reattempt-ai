@@ -5,23 +5,45 @@ import (
 	"sync"
 )
 
+// Topic identifies a pub/sub channel on the in-process broker.
+type Topic string
+
+const (
+	TopicGlobal Topic = "global"
+)
+
+// ConvTopic returns the pub/sub topic for a specific conversation stream.
+func ConvTopic(convID string) Topic {
+	return Topic("conv:" + convID)
+}
+
+// EventType identifies the kind of SSE event pushed to connected clients.
+type EventType string
+
+const (
+	EventMessageCreated  EventType = "message.created"
+	EventTimelineCreated EventType = "timeline.created"
+	EventShipmentUpdated EventType = "shipment.updated"
+	EventTakeoverChanged EventType = "takeover.changed"
+)
+
 type Event struct {
-	Type    string `json:"type"` // message.created | timeline.created | shipment.updated | takeover.changed
-	Payload any    `json:"payload"`
+	Type    EventType `json:"type"`
+	Payload any       `json:"payload"`
 }
 
 type Broker struct {
 	mu   sync.RWMutex
-	subs map[string]map[chan []byte]struct{}
+	subs map[Topic]map[chan []byte]struct{}
 }
 
 func NewBroker() *Broker {
 	return &Broker{
-		subs: make(map[string]map[chan []byte]struct{}),
+		subs: make(map[Topic]map[chan []byte]struct{}),
 	}
 }
 
-func (b *Broker) Subscribe(topic string) (<-chan []byte, func()) {
+func (b *Broker) Subscribe(topic Topic) (<-chan []byte, func()) {
 	ch := make(chan []byte, 32)
 	b.mu.Lock()
 	if b.subs[topic] == nil {
@@ -32,19 +54,25 @@ func (b *Broker) Subscribe(topic string) (<-chan []byte, func()) {
 
 	cancel := func() {
 		b.mu.Lock()
+		closed := false
 		if m, ok := b.subs[topic]; ok {
-			delete(m, ch)
+			if _, exists := m[ch]; exists {
+				delete(m, ch)
+				closed = true
+			}
 			if len(m) == 0 {
 				delete(b.subs, topic)
 			}
 		}
 		b.mu.Unlock()
-		close(ch)
+		if closed {
+			close(ch)
+		}
 	}
 	return ch, cancel
 }
 
-func (b *Broker) Publish(topic string, evt Event) {
+func (b *Broker) Publish(topic Topic, evt Event) {
 	if b == nil {
 		return
 	}

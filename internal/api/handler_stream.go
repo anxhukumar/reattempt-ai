@@ -4,18 +4,20 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/anxhukumar/reattempt-ai/internal/realtime"
 )
 
 func (s *Server) HandlerConversationStream(w http.ResponseWriter, r *http.Request) {
 	convID := r.PathValue("id")
-	s.serveSSE(w, r, "conv:"+convID)
+	s.serveSSE(w, r, realtime.ConvTopic(convID))
 }
 
 func (s *Server) HandlerGlobalEventsStream(w http.ResponseWriter, r *http.Request) {
 	s.serveSSE(w, r, "global")
 }
 
-func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, topic string) {
+func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, topic realtime.Topic) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
