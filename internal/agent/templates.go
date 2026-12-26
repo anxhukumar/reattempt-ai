@@ -112,3 +112,17 @@ func NoPromiseFallback(lang string) string {
 		return "I'm unable to offer discounts, refunds, or free delivery. I can help reschedule your delivery or mark the order for return—how would you like to proceed?"
 	}
 }
+
+// OffTopicFallback returns a short, fixed delivery-only steer-back message.
+func OffTopicFallback(lang string) string {
+	switch lang {
+	case "hi":
+		return "मैं केवल आपकी डिलीवरी में मदद कर सकता हूँ। कृपया री-अटेम्प्ट, पता अपडेट या ऑर्डर के बारे में बताएं।"
+	case "hinglish":
+		return "Main sirf aapki delivery mein madad kar sakta hoon. Kripya re-attempt, address update ya order ke baare mein batayein."
+	case "ta":
+		return "உங்கள் டெலிவரி தொடர்பான உதவி மட்டுமே வழங்க முடியும். மறு முயற்சி அல்லது முகவரி மாற்றம் குறித்து தெரிவிக்கவும்."
+	default:
+		return "I can only assist with your delivery. Please let me know if you'd like to reschedule, update your address, or cancel this shipment."
+	}
+}

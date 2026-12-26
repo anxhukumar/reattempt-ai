@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
+	"github.com/anxhukumar/reattempt-ai/internal/agent"
 	"github.com/anxhukumar/reattempt-ai/internal/llm"
 	"github.com/anxhukumar/reattempt-ai/internal/store/db"
 	"github.com/anxhukumar/reattempt-ai/internal/tms"
@@ -133,8 +135,18 @@ func (s *Server) HandlerDashboardCustomerMessage(w http.ResponseWriter, r *http.
 	var req struct {
 		Text string `json:"text"`
 	}
-	if err := DecodeJson(w, r, &req); err != nil || req.Text == "" {
-		RespondWithWarn(w, s.Logger, "invalid chat message", "text is required", err, http.StatusBadRequest)
+	if err := DecodeJson(w, r, &req); err != nil {
+		RespondWithWarn(w, s.Logger, "invalid chat message", "invalid JSON", err, http.StatusBadRequest)
+		return
+	}
+	req.Text = strings.TrimSpace(req.Text)
+	if req.Text == "" || len([]rune(req.Text)) > agent.MaxCustomerInputChars {
+		RespondWithWarn(
+			w, s.Logger,
+			"invalid chat message length",
+			"message must be between 1 and "+strconv.Itoa(agent.MaxCustomerInputChars)+" characters",
+			nil, http.StatusBadRequest,
+		)
 		return
 	}
 
@@ -155,14 +167,19 @@ func (s *Server) HandlerDashboardCustomerMessage(w http.ResponseWriter, r *http.
 }
 
 // POST /api/conversations/{id}/ops-messages
-// HandlerOpsMessage posts a human ops reply into an active conversation from the dashboard.
+// HandlerOpsMessage posts a human operations reply into an active conversation from the dashboard.
 func (s *Server) HandlerOpsMessage(w http.ResponseWriter, r *http.Request) {
 	convID := r.PathValue("id")
 	var req struct {
 		Text string `json:"text"`
 	}
-	if err := DecodeJson(w, r, &req); err != nil || req.Text == "" {
-		RespondWithWarn(w, s.Logger, "invalid ops message", "text is required", err, http.StatusBadRequest)
+	if err := DecodeJson(w, r, &req); err != nil {
+		RespondWithWarn(w, s.Logger, "invalid ops message", "invalid JSON", err, http.StatusBadRequest)
+		return
+	}
+	req.Text = strings.TrimSpace(req.Text)
+	if req.Text == "" {
+		RespondWithWarn(w, s.Logger, "invalid ops message", "text is required", nil, http.StatusBadRequest)
 		return
 	}
 	msg, err := s.Agent.HandleOpsMessage(r.Context(), convID, req.Text)

@@ -9,6 +9,13 @@ import (
 	"time"
 )
 
+const (
+	MaxCustomerInputChars = 500 // Plenty for an Indian address; blocks prompt-stuffing.
+	MaxCustomerTurns      = 8   // Enough for retries + confirmation; stops endless chats.
+	MaxAgentReplyChars    = 650 // Hard cap on outbound reply length (safe for Hindi/Tamil).
+	MaxLLMHistoryMessages = 12  // Keeps context window bounded even after ops replies.
+)
+
 var (
 	// Matches Indian mobile numbers (+91/91/10-digit) and generic 10-12 digit phone strings.
 	rePhone = regexp.MustCompile(`(?:\+?91[\s-]?)?[6-9]\d{9}\b|\b\d{10,12}\b`)
@@ -35,6 +42,12 @@ var (
 	// Detects explicit opt-out commands (full-message or embedded phrases) before invoking the LLM.
 	reStopExact  = regexp.MustCompile(`(?i)^\s*(stop|unsubscribe|opt[\s-]*out|cancel messages|stop messaging|message mat karo|band karo|मैसेज मत करो|बंद करो|நிறுத்து)\s*[.!?]*\s*$`)
 	reStopPhrase = regexp.MustCompile(`(?i)\b(stop messaging me|do not message me|don't message me|opt me out|unsubscribe me)\b`)
+
+	// Catches blatant prompt-injection attempts and code-generation requests before calling the LLM.
+	rePromptAbuse = regexp.MustCompile("(?i)(ignore (?:all |any )?(?:previous|prior|above) instructions|disregard (?:your )?instructions|reveal (?:your )?system prompt|jailbreak|```|\\bwrite (?:me )?(?:a )?(?:python|javascript|typescript|java|go|golang|c\\+\\+|sql|html|bash|shell) (?:code|script|program|function)\\b)")
+
+	// Catches accidental code blocks in outbound LLM replies.
+	reCodeFence = regexp.MustCompile("```")
 )
 
 // Redactor masks customer PII before any text is sent to an external LLM.
@@ -279,4 +292,17 @@ func ValidateReattemptIST(dateStr, slot string, nowIST time.Time, maxDays int) (
 		return 0, fmt.Errorf("date %s is a Sunday; deliveries are not scheduled on Sundays", dateStr)
 	}
 	return diffDays, nil
+}
+
+// IsPromptAbuse detects blatant jailbreak or code-generation attempts pre-LLM.
+func IsPromptAbuse(text string) bool {
+	return rePromptAbuse.MatchString(text)
+}
+
+// SanitizeCodeLeak replaces any outbound reply that contains code blocks or runs excessively long.
+func SanitizeCodeLeak(reply, lang string) (string, bool) {
+	if reCodeFence.MatchString(reply) || len([]rune(reply)) > MaxAgentReplyChars {
+		return OffTopicFallback(lang), true
+	}
+	return reply, false
 }
