@@ -37,34 +37,8 @@
   font-weight: 600;
   font-size: 15px;
   letter-spacing: -0.02em;
-  padding: 2px 5px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed transparent;
-  outline: none;
-  cursor: text;
-  transition: border-color var(--duration-fast), background var(--duration-fast);
-}
-
-.brand-wordmark:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-subtle);
-}
-
-.brand-wordmark:focus {
-  border-color: var(--accent);
-  background: var(--bg-surface);
-}
-
-.brand-edit-hint {
-  font-size: 11px;
-  color: var(--ink-muted);
-  opacity: 0;
-  transition: opacity var(--duration-fast);
-  pointer-events: none;
-}
-
-.brand-slot:hover .brand-edit-hint {
-  opacity: 1;
+  color: var(--ink-primary);
+  user-select: none;
 }
 
 .topbar-divider {
@@ -112,7 +86,7 @@
   overflow: hidden;
   pointer-events: none;
   background: var(--bg-surface);
-  border-left: 1px solid transparent;
+  border-left: 2px solid transparent;
 }
 
 /* Active split state: Left pushes to 56%, Right slides in at 44% */
@@ -126,7 +100,8 @@
   opacity: 1;
   transform: translateX(0);
   pointer-events: auto;
-  border-left-color: var(--border-subtle);
+  border-left-color: #C4BEB4;
+  box-shadow: -4px 0 12px rgba(24, 23, 21, 0.04);
 }
 
 /* Subtle POV Header Strip (only visible when split is active) */
@@ -187,15 +162,18 @@
 /* Inner scrollable areas */
 .ops-queue-view {
   flex: 1;
-  overflow-y: auto;
-  padding: 20px 24px 28px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 24px 16px;
   max-width: 1360px;
   width: 100%;
   margin: 0 auto;
 }
 
 .workspace.is-split .ops-queue-view {
-  padding: 16px;
+  padding: 14px 16px;
 }
 
 .ops-monitor-view,

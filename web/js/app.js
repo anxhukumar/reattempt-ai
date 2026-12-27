@@ -20,10 +20,7 @@ import {
   renderCustomerPane,
 } from './render.js';
 
-const BRAND_STORAGE_KEY = 'ndr_console_brand_name';
-
 const dom = {
-  brandLogo: document.getElementById('brandLogo'),
   sseStatus: document.getElementById('sseStatus'),
   workspace: document.getElementById('workspace'),
   kpiGrid: document.getElementById('kpiGrid'),
@@ -66,26 +63,6 @@ function showToast(message) {
   toastTimer = setTimeout(() => {
     dom.toast.hidden = true;
   }, 3200);
-}
-
-function initEditableBrandLogo() {
-  const saved = localStorage.getItem(BRAND_STORAGE_KEY);
-  if (saved && saved.trim()) {
-    dom.brandLogo.textContent = saved.trim();
-  }
-
-  dom.brandLogo.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      dom.brandLogo.blur();
-    }
-  });
-
-  dom.brandLogo.addEventListener('blur', () => {
-    const cleaned = dom.brandLogo.textContent.replace(/\s+/g, ' ').trim() || 'Dellivery';
-    dom.brandLogo.textContent = cleaned;
-    localStorage.setItem(BRAND_STORAGE_KEY, cleaned);
-  });
 }
 
 function syncBrandFilterOptions() {
@@ -474,12 +451,9 @@ function wireUIEvents() {
     const fd = new FormData(dom.demoNdrForm);
     // Match JSON keys expected by tms.SandboxNDRRequest
     const payload = {
-      brand: String(fd.get('brand') || '').trim(),
       reason_code: String(fd.get('reason_code') || ''),
-      city: String(fd.get('city') || '').trim(),
-      preferred_language: String(fd.get('preferred_language') || 'en'),
-      payment_mode: String(fd.get('payment_mode') || 'COD'),
-      cod_amount: Number(fd.get('cod_amount') || 0),
+      language: String(fd.get('language') || 'en'),
+      customer_name: String(fd.get('customer_name') || '').trim() || undefined,
     };
     try {
       await createDemoNDR(payload);
@@ -523,7 +497,6 @@ window.addEventListener('beforeunload', () => {
 });
 
 // Boot
-initEditableBrandLogo();
 wireUIEvents();
 connectGlobalStream();
 Promise.all([loadKPIs(), loadBrands(), loadShipments()]);

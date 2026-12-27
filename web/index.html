@@ -14,19 +14,10 @@
 <body>
   <header class="topbar">
     <div class="topbar-left">
-      <div class="brand-slot">
+       <div class="brand-slot">
         <span class="brand-mark" aria-hidden="true"></span>
-        <!-- EDITABLE BRAND LOGO PLACEHOLDER: update the text below or click directly in the UI -->
-        <span
-          id="brandLogo"
-          class="brand-wordmark"
-          contenteditable="true"
-          spellcheck="false"
-          role="textbox"
-          aria-label="Brand name placeholder"
-          title="Click to edit brand name"
-        >Dellivery</span>
-        <span class="brand-edit-hint" aria-hidden="true">✎</span>
+        <!-- BRAND LOGO PLACEHOLDER: edit the text below directly in HTML -->
+        <span class="brand-wordmark">Dellivery</span>
       </div>
       <span class="topbar-divider" aria-hidden="true"></span>
       <span class="topbar-context">NDR Dispatch &amp; Rescue</span>
@@ -146,11 +137,7 @@
         <h2>Create Demo NDR</h2>
         <button id="btnCancelDemo" class="btn btn-ghost btn-xs" type="button" aria-label="Close modal">×</button>
       </div>
-      <div class="modal-body">
-        <label class="field">
-          <span>Brand</span>
-          <input name="brand" class="input" type="text" value="Wakefit" required />
-        </label>
+           <div class="modal-body">
         <label class="field">
           <span>Reason Code</span>
           <select name="reason_code" class="input">
@@ -163,32 +150,21 @@
         </label>
         <div class="field-row">
           <label class="field">
-            <span>City</span>
-            <input name="city" class="input" type="text" value="Bengaluru" required />
-          </label>
-          <label class="field">
             <span>Language</span>
-            <select name="preferred_language" class="input">
+            <select name="language" class="input">
               <option value="en">English (en)</option>
               <option value="hinglish">Hinglish</option>
               <option value="hi">Hindi (hi)</option>
             </select>
           </label>
-        </div>
-        <div class="field-row">
           <label class="field">
-            <span>Payment Mode</span>
-            <select name="payment_mode" class="input">
-              <option value="COD">COD</option>
-              <option value="PREPAID">PREPAID</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>COD Amount (₹)</span>
-            <input name="cod_amount" class="input" type="number" min="0" step="1" value="699" />
+            <span>Customer Name (optional)</span>
+            <input name="customer_name" class="input" type="text" placeholder="e.g. Rahul Sharma" />
           </label>
         </div>
+        <div class="mono-meta">Brand, city, payment mode, and COD amount are assigned by the TMS sandbox.</div>
       </div>
+
       <div class="modal-footer">
         <button id="btnModalCancel" class="btn btn-subtle" type="button">Cancel</button>
         <button id="btnModalSubmit" class="btn btn-primary" type="submit">Ingest NDR</button>

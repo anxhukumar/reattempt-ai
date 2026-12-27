@@ -71,6 +71,8 @@ func main() {
 		Handler:           apiSrv.Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	// Register SSE stream shutdown
+	serv.RegisterOnShutdown(apiSrv.CloseStreams)
 
 	serverErr := make(chan error, 1)
 	go func() {

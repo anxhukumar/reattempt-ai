@@ -160,10 +160,7 @@ export function renderShipmentList(container, state, handlers) {
         el('span', { class: 'cell-awb' }, sh.awb),
         el('span', { class: 'cell-sub' }, sh.brand || 'Unassigned Brand'),
       ),
-      el('div', {},
-        el('span', {}, formatReason(sh.reasonCode)),
-        el('span', { class: 'cell-sub' }, sh.preferredLanguage.toUpperCase()),
-      ),
+      el('div', {}, formatReason(sh.reasonCode)),
       statusBadge(sh.ndrStatus, sh.humanTakeover),
       el('div', { class: 'cell-mono' }, paymentText),
       el('div', {},
@@ -279,26 +276,34 @@ export function renderOpsMonitor(container, splitState, detail, handlers) {
     ),
   );
 
+  const metaItems = [
+    el('span', { class: 'monitor-meta-item' }, `LANG: ${sh.preferredLanguage.toUpperCase()}`),
+    el('span', { class: 'monitor-meta-item' }, `PAY: ${sh.paymentMode}${sh.paymentMode === 'COD' ? ` ₹${sh.codAmount}` : ''}`),
+    el('span', { class: 'monitor-meta-item' }, `COST: ${formatINR(totalCost)}`),
+    conv?.executedAction
+      ? el('span', { class: 'monitor-meta-item' }, `ACTION: ${conv.executedAction.toUpperCase()}`)
+      : null,
+  ].filter(Boolean);
+
   const metaStrip = el('div', { class: 'monitor-meta-row' },
-    el('span', {}, `LANG: ${sh.preferredLanguage.toUpperCase()}`),
-    el('span', {}, `PAY: ${sh.paymentMode}${sh.paymentMode === 'COD' ? ` ₹${sh.codAmount}` : ''}`),
-    el('span', {}, `COST: ${formatINR(totalCost)}`),
-    conv?.executedAction ? el('span', {}, `ACTION: ${conv.executedAction.toUpperCase()}`) : null,
-    el('button', {
-      type: 'button',
-      class: 'btn btn-ghost btn-xs',
-      onClick: () => handlers.onToggleMonitorTimeline(),
-    }, splitState.showMonitorTimeline ? 'Hide Logs' : `Logs (${detail.timeline.length})`),
-    el('button', {
-      type: 'button',
-      class: 'btn btn-ghost btn-xs',
-      onClick: () => handlers.onTriggerNoReply(sh.awb),
-    }, 'No-Reply Check'),
-    el('button', {
-      type: 'button',
-      class: 'btn btn-ghost btn-xs',
-      onClick: () => handlers.onResetSimulation(sh.awb),
-    }, 'Reset'),
+    el('div', { class: 'monitor-meta-items' }, ...metaItems),
+    el('div', { class: 'monitor-meta-actions' },
+      el('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-xs',
+        onClick: () => handlers.onToggleMonitorTimeline(),
+      }, splitState.showMonitorTimeline ? 'Hide Logs' : `Logs (${detail.timeline.length})`),
+      el('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-xs',
+        onClick: () => handlers.onTriggerNoReply(sh.awb),
+      }, 'No-Reply Check'),
+      el('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-xs',
+        onClick: () => handlers.onResetSimulation(sh.awb),
+      }, 'Reset'),
+    ),
   );
 
   const timelineWrap = splitState.showMonitorTimeline
@@ -360,7 +365,9 @@ export function renderOpsMonitor(container, splitState, detail, handlers) {
     ),
   );
 
-  container.replaceChildren(header, metaStrip, timelineWrap, feed, opsForm);
+  container.replaceChildren(
+    ...[header, metaStrip, timelineWrap, feed, opsForm].filter(Boolean),
+  );
   feed.scrollTop = feed.scrollHeight;
 }
 

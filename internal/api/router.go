@@ -3,6 +3,7 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/anxhukumar/reattempt-ai/internal/agent"
@@ -23,6 +24,10 @@ type Server struct {
 	Broker    *realtime.Broker
 	LLMRouter *llm.Router
 
+	// For SSE Connection to drop gracefully
+	shutdownCh   chan struct{}
+	shutdownOnce sync.Once
+
 	readLim  *ipRateLimiter
 	chatLim  *ipRateLimiter
 	evalLim  *ipRateLimiter
@@ -40,23 +45,25 @@ func NewServer(
 	llmRouter *llm.Router,
 ) *Server {
 	return &Server{
-		Cfg:       cfg,
-		Logger:    logger,
-		Store:     st,
-		Syncer:    syncer,
-		TMSClient: tmsClient,
-		Agent:     eng,
-		Broker:    broker,
-		LLMRouter: llmRouter,
-		readLim:   newIPRateLimiter(120, time.Minute),
-		chatLim:   newIPRateLimiter(cfg.ChatAPIRPM, time.Minute),
-		evalLim:   newIPRateLimiter(cfg.EvalAPIRPM, time.Minute),
-		adminLim:  newIPRateLimiter(5, time.Minute),
+		Cfg:        cfg,
+		Logger:     logger,
+		Store:      st,
+		Syncer:     syncer,
+		TMSClient:  tmsClient,
+		Agent:      eng,
+		Broker:     broker,
+		LLMRouter:  llmRouter,
+		shutdownCh: make(chan struct{}),
+		readLim:    newIPRateLimiter(120, time.Minute),
+		chatLim:    newIPRateLimiter(cfg.ChatAPIRPM, time.Minute),
+		evalLim:    newIPRateLimiter(cfg.EvalAPIRPM, time.Minute),
+		adminLim:   newIPRateLimiter(5, time.Minute),
 	}
 }
 
 // Close stops all background rate-limiter cleanup goroutines.
 func (s *Server) Close() {
+	s.CloseStreams()
 	s.readLim.Stop()
 	s.chatLim.Stop()
 	s.evalLim.Stop()

@@ -106,10 +106,11 @@
 
 /* KPI Strip */
 .kpi-grid {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .kpi-card {
@@ -144,6 +145,7 @@
 
 /* Filter Bar */
 .filter-bar {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -190,12 +192,14 @@
   gap: 8px;
 }
 
-/* NDR List Table */
+/* NDR List Table (fills remaining viewport height; scrollbar stays below KPIs & filters) */
 .ndr-board {
+  flex: 1;
+  min-height: 240px;
+  overflow-y: auto;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
 .ndr-header-row,
@@ -208,6 +212,9 @@
 }
 
 .ndr-header-row {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-subtle);
   font-family: var(--font-mono);
@@ -442,10 +449,11 @@
 
 /* Pagination */
 .pagination-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .mono-meta {
@@ -480,13 +488,45 @@
 .monitor-meta-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 8px 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 6px 18px;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-subtle);
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--ink-secondary);
+}
+
+.monitor-meta-items,
+.monitor-meta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.monitor-meta-items {
+  gap: 0;
+}
+
+.monitor-meta-item {
+  display: inline-flex;
+  align-items: center;
+  padding-right: 12px;
+  margin-right: 12px;
+  border-right: 1px solid var(--border-strong);
+  line-height: 1;
+}
+
+.monitor-meta-item:last-child {
+  padding-right: 0;
+  margin-right: 0;
+  border-right: none;
+}
+
+.monitor-meta-actions {
+  gap: 4px;
 }
 
 .monitor-controls {

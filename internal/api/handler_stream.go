@@ -43,6 +43,8 @@ func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, topic realtime
 		select {
 		case <-r.Context().Done():
 			return
+		case <-s.shutdownCh:
+			return
 		case <-heartbeat.C:
 			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
@@ -54,4 +56,11 @@ func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, topic realtime
 			flusher.Flush()
 		}
 	}
+}
+
+// CloseStreams signals all active SSE handlers to exit immediately during shutdown.
+func (s *Server) CloseStreams() {
+	s.shutdownOnce.Do(func() {
+		close(s.shutdownCh)
+	})
 }
