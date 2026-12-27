@@ -1,0 +1,16 @@
+{$APP_DOMAIN} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy reattempt-app:8080 {
+        # Prevent buffering for SSE streams (/api/events/stream & conversation streams)
+        flush_interval -1
+    }
+}

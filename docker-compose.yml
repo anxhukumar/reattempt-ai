@@ -1,0 +1,48 @@
+services:
+  reattempt-app:
+    image: ${DOCKER_IMAGE:-anxhukumar/reattempt-ai:latest}
+    container_name: reattempt-app
+    env_file:
+      - .env
+    expose:
+      - "8080"
+    networks:
+      - reattempt-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: reattempt-caddy
+    depends_on:
+      - reattempt-app
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - reattempt-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+networks:
+  reattempt-net:
+    name: reattempt-net
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Test, Lint & Security
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install sqlc, staticcheck, and gosec
+        run: |
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+
+      - name: Verify sqlc codegen is up to date
+        run: |
+          sqlc generate
+          git diff --exit-code internal/store/db
+
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+
+      - name: Run tests
+        run: go test ./... -cover
+
+      - name: Staticcheck
+        run: staticcheck ./...
+
+      - name: Gosec security scan
+        run: gosec -exclude-generated ./...
+
+  docker-build:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Verify Docker image builds (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,10 @@
+.git
+.github
+.env
+.env.*
+docs/
+test/
+*.md
+Dockerfile
+docker-compose.yml
+Caddyfile
