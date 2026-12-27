@@ -91,9 +91,12 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/conversations/{id}/stream", s.HandlerConversationStream)
 	mux.HandleFunc("GET /api/events/stream", s.HandlerGlobalEventsStream)
 
-	// G2 Brand Config Tab
+	// Brand Config Tab
 	mux.HandleFunc("GET /api/brands", s.withRateLimit(s.readLim, s.HandlerListBrands))
 	mux.HandleFunc("PUT /api/brands/{brand}", s.withRateLimit(s.readLim, s.HandlerUpsertBrand))
+
+	// Frontend static assets (WEB_DIR in local dev, embed.FS in production)
+	mux.Handle("/", s.staticHandler())
 
 	return s.withCORS(mux)
 }

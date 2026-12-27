@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NDR Operations Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-slot">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <!-- EDITABLE BRAND LOGO PLACEHOLDER: update the text below or click directly in the UI -->
+        <span
+          id="brandLogo"
+          class="brand-wordmark"
+          contenteditable="true"
+          spellcheck="false"
+          role="textbox"
+          aria-label="Brand name placeholder"
+          title="Click to edit brand name"
+        >Dellivery</span>
+        <span class="brand-edit-hint" aria-hidden="true">✎</span>
+      </div>
+      <span class="topbar-divider" aria-hidden="true"></span>
+      <span class="topbar-context">NDR Dispatch &amp; Rescue</span>
+    </div>
+
+    <div class="topbar-right">
+      <div id="sseStatus" class="sse-pill" title="Real-time event stream status">
+        <span class="sse-dot"></span>
+        <span class="sse-label">Connecting</span>
+      </div>
+      <button id="btnDemoNdr" class="btn btn-subtle" type="button">+ Demo NDR</button>
+      <button id="btnRefresh" class="btn btn-subtle" type="button" title="Refresh dashboard">Refresh</button>
+    </div>
+  </header>
+
+  <!-- Main workspace: smoothly transitions to a 2-pane split when a simulation is opened -->
+  <main id="workspace" class="workspace">
+    <!-- LEFT PANE: Ops Dashboard (or Ops Live Monitor when split is active) -->
+    <section class="pane pane-ops" aria-label="Operations Console">
+      <div class="pov-bar pov-bar-ops">
+        <div class="pov-bar-left">
+          <span class="pov-tag">OPS POV</span>
+          <span class="pov-sub" id="opsPovSub">Live Monitor &amp; Control</span>
+        </div>
+        <div class="pov-bar-right">
+          <button id="btnOpsQueueToggle" class="btn btn-ghost btn-xs" type="button">Queue</button>
+          <button id="btnCloseSplit" class="btn btn-ghost btn-xs" type="button" title="Exit split view (Esc)">Close Split</button>
+        </div>
+      </div>
+
+      <!-- Ops Queue View (default dashboard) -->
+      <div id="opsQueueView" class="ops-queue-view">
+        <section id="kpiGrid" class="kpi-grid" aria-label="Key performance metrics"></section>
+
+        <section class="filter-bar" aria-label="NDR filters">
+          <div class="status-tabs" id="statusTabs" role="tablist" aria-label="Filter by NDR status">
+            <button class="status-tab is-active" data-status="open" role="tab" aria-selected="true" type="button">Open</button>
+            <button class="status-tab" data-status="rescued" role="tab" aria-selected="false" type="button">Rescued</button>
+            <button class="status-tab" data-status="rto" role="tab" aria-selected="false" type="button">RTO</button>
+            <button class="status-tab" data-status="escalated" role="tab" aria-selected="false" type="button">Escalated</button>
+            <button class="status-tab" data-status="opted_out" role="tab" aria-selected="false" type="button">Opted Out</button>
+            <button class="status-tab" data-status="" role="tab" aria-selected="false" type="button">All</button>
+          </div>
+
+          <div class="filter-controls">
+            <select id="filterReason" class="input select" aria-label="Filter by reason code">
+              <option value="">All Reasons</option>
+              <option value="CUSTOMER_UNAVAILABLE">Customer Unavailable</option>
+              <option value="PHONE_UNREACHABLE">Phone Unreachable</option>
+              <option value="WRONG_ADDRESS">Wrong Address</option>
+              <option value="INCOMPLETE_ADDRESS">Incomplete Address</option>
+              <option value="COD_NOT_READY">COD Not Ready</option>
+              <option value="CUSTOMER_REFUSED">Customer Refused</option>
+              <option value="PINCODE_UNSERVICEABLE">Pincode Unserviceable</option>
+            </select>
+
+            <select id="filterBrand" class="input select" aria-label="Filter by brand">
+              <option value="">All Brands</option>
+            </select>
+
+            <input
+              id="filterSearch"
+              class="input search-input"
+              type="search"
+              placeholder="Search AWB, customer, city..."
+              autocomplete="off"
+              aria-label="Search NDR shipments"
+            />
+          </div>
+        </section>
+
+        <section class="ndr-board" aria-label="Ingested NDR list">
+          <div class="ndr-header-row" aria-hidden="true">
+            <span></span>
+            <span>AWB / Brand</span>
+            <span>Reason</span>
+            <span>Status</span>
+            <span>Payment</span>
+            <span>Location</span>
+            <span class="align-right">Attempt</span>
+          </div>
+          <div id="ndrList" class="ndr-list"></div>
+        </section>
+
+        <footer class="pagination-bar">
+          <span id="resultMeta" class="mono-meta">Loading NDRs...</span>
+          <div class="pagination-actions">
+            <button id="btnPrevPage" class="btn btn-subtle btn-xs" type="button" disabled>Previous</button>
+            <button id="btnNextPage" class="btn btn-subtle btn-xs" type="button" disabled>Next</button>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Ops Live Monitor View (shown in left pane during split simulation) -->
+      <div id="opsMonitorView" class="ops-monitor-view" hidden></div>
+    </section>
+
+    <!-- RIGHT PANE: Customer POV Simulation (slides in smoothly) -->
+    <aside id="customerPane" class="pane pane-customer" aria-label="Customer Conversation Simulator" aria-hidden="true">
+      <div class="pov-bar pov-bar-customer">
+        <div class="pov-bar-left">
+          <span class="pov-tag pov-tag-customer">CUSTOMER POV</span>
+          <span class="pov-sub" id="customerPovSub">Simulated Thread</span>
+        </div>
+        <div class="pov-bar-right">
+          <button id="btnCloseCustomerPane" class="btn btn-ghost btn-xs" type="button" title="Close simulator">×</button>
+        </div>
+      </div>
+      <div id="customerChatRoot" class="customer-chat-root"></div>
+    </aside>
+  </main>
+
+  <!-- Lightweight modal for minting a live sandbox NDR -->
+  <dialog id="demoNdrDialog" class="modal">
+    <form id="demoNdrForm" class="modal-card" method="dialog">
+      <div class="modal-header">
+        <h2>Create Demo NDR</h2>
+        <button id="btnCancelDemo" class="btn btn-ghost btn-xs" type="button" aria-label="Close modal">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Brand</span>
+          <input name="brand" class="input" type="text" value="Wakefit" required />
+        </label>
+        <label class="field">
+          <span>Reason Code</span>
+          <select name="reason_code" class="input">
+            <option value="CUSTOMER_UNAVAILABLE">CUSTOMER_UNAVAILABLE</option>
+            <option value="WRONG_ADDRESS">WRONG_ADDRESS</option>
+            <option value="PHONE_UNREACHABLE">PHONE_UNREACHABLE</option>
+            <option value="COD_NOT_READY">COD_NOT_READY</option>
+            <option value="CUSTOMER_REFUSED">CUSTOMER_REFUSED</option>
+          </select>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>City</span>
+            <input name="city" class="input" type="text" value="Bengaluru" required />
+          </label>
+          <label class="field">
+            <span>Language</span>
+            <select name="preferred_language" class="input">
+              <option value="en">English (en)</option>
+              <option value="hinglish">Hinglish</option>
+              <option value="hi">Hindi (hi)</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>Payment Mode</span>
+            <select name="payment_mode" class="input">
+              <option value="COD">COD</option>
+              <option value="PREPAID">PREPAID</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>COD Amount (₹)</span>
+            <input name="cod_amount" class="input" type="number" min="0" step="1" value="699" />
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnModalCancel" class="btn btn-subtle" type="button">Cancel</button>
+        <button id="btnModalSubmit" class="btn btn-primary" type="submit">Ingest NDR</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

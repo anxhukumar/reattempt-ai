@@ -1,0 +1,85 @@
+:root {
+  /* Surfaces (architectural warm off-white, zero generic AI tint) */
+  --bg-canvas: #F7F6F3;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F0EC;
+  --bg-hover: #ECE9E3;
+
+  /* Ink */
+  --ink-primary: #181715;
+  --ink-secondary: #57534E;
+  --ink-muted: #8A847C;
+
+  /* Borders */
+  --border-subtle: #E5E2DC;
+  --border-strong: #D1CCC2;
+
+  /* Logistics Vermilion Accent */
+  --accent: #D94826;
+  --accent-hover: #BF3B1C;
+  --accent-soft: #FDF1EE;
+  --accent-border: #F5C7BC;
+
+  /* Semantic Status Palette */
+  --status-open-ink: #9A3412;
+  --status-open-bg: #FFF7ED;
+  --status-open-border: #FED7AA;
+
+  --status-rescued-ink: #166534;
+  --status-rescued-bg: #F0FDF4;
+  --status-rescued-border: #BBF7D0;
+
+  --status-rto-ink: #991B1B;
+  --status-rto-bg: #FEF2F2;
+  --status-rto-border: #FECACA;
+
+  --status-escalated-ink: #92400E;
+  --status-escalated-bg: #FEFCE8;
+  --status-escalated-border: #FDE68A;
+
+  --status-muted-ink: #57534E;
+  --status-muted-bg: #F5F5F4;
+  --status-muted-border: #E7E5E4;
+
+  /* Typography */
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Geometry & Motion */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-split: 380ms;
+  --duration-fast: 160ms;
+
+  --topbar-height: 54px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
