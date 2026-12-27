@@ -1,12 +1,9 @@
 # reattempt-ai
 
 [![CI](https://github.com/anxhukumar/reattempt-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/anxhukumar/reattempt-ai/actions/workflows/ci.yml)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-reattempt--ai.duckdns.org-16A34A?style=flat-square)](https://reattempt-ai.duckdns.org)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgx%20%2B%20sqlc-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Caddy](https://img.shields.io/badge/Caddy-Auto%20HTTPS-1F88C0?style=flat-square&logo=caddy&logoColor=white)](https://caddyserver.com/)
-[![SSE](https://img.shields.io/badge/Realtime-SSE-0F766E?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)
 
 `reattempt-ai` is a single-binary Go service and operations console built to recover failed cash-on-delivery (COD) deliveries (NDRs) over a WhatsApp-style chat interface. It syncs failed delivery events from a Transport Management System (TMS), runs a guarded multilingual recovery flow in English, Hinglish, Hindi, and Tamil, writes verified outcomes back to the TMS without double-booking, and streams live updates to an ops dashboard.
 
