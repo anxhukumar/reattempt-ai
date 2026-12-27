@@ -55,7 +55,7 @@ func main() {
 	}
 
 	completed := loadCompleted(*outPath, *retryFailed)
-	outFile, err := os.OpenFile(*outPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	outFile, err := os.OpenFile(*outPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		log.Fatalf("open checkpoint file: %v", err)
 	}
@@ -135,7 +135,7 @@ func isRateLimitError(msg string) bool {
 
 func loadCompleted(path string, retryFailed bool) map[string]eval.CaseResult {
 	out := make(map[string]eval.CaseResult)
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path comes from a CLI flag
 	if err != nil {
 		return out
 	}

@@ -49,7 +49,7 @@ func Load() *Config {
 		Port:              getEnvDefault("PORT", "8080"),
 		IsProduction:      envBoolDefault("IS_PRODUCTION", false),
 		DbURL:             getEnv("DB_URL", false),
-		MigrationsDir:     getEnvDefault("MIGRATIONS_DIR", "internal/store/migrations"),
+		MigrationsDir:     getEnvDefault("MIGRATIONS_DIR", "./internal/store/migrations"),
 		TMSMode:           strings.ToLower(getEnvDefault("TMS_MODE", "dellivery")),
 		TMSBaseURL:        getEnv("TMS_BASE_URL", false),
 		TMSAPIKey:         getEnv("TMS_API_KEY", false),

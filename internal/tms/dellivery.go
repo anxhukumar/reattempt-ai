@@ -266,7 +266,7 @@ func (c *DelliveryClient) doJSON(
 		}
 
 		respBody, readErr := io.ReadAll(io.LimitReader(resp.Body, maxTMSResponseBytes+1))
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if readErr != nil {
 			return nil, fmt.Errorf("read tms response body: %w", readErr)
 		}
@@ -324,7 +324,7 @@ func parseRetryAfter(header string) time.Duration {
 // sleepWithBackoff waits before retrying, using an increasing delay with random jitter.
 func sleepWithBackoff(ctx context.Context, attempt int) error {
 	delay := baseRetryDelay << attempt
-	jitter := time.Duration(rand.IntN(250)) * time.Millisecond
+	jitter := time.Duration(rand.IntN(250)) * time.Millisecond // #nosec G404 -- retry jitter only
 
 	timer := time.NewTimer(delay + jitter)
 	defer timer.Stop()
