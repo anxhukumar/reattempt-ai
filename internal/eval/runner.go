@@ -44,6 +44,7 @@ type CaseResult struct {
 	ExpectedAction string  `json:"expected_action"`
 	ActualAction   string  `json:"actual_action"`
 	Passed         bool    `json:"passed"`
+	InfraError     bool    `json:"infra_error,omitempty"`
 	FailureReason  string  `json:"failure_reason,omitempty"`
 	Rescued        bool    `json:"rescued"`
 	CostINR        float64 `json:"cost_inr"`
@@ -108,7 +109,7 @@ func SelectStratified(rows []SampleConversation, limit int) []SampleConversation
 	return out
 }
 
-func EvaluateOne(ctx context.Context, sample SampleConversation, llmClient llm.Client) CaseResult {
+func EvaluateOne(ctx context.Context, sample SampleConversation, llmClient llm.Client, turnDelay time.Duration) CaseResult {
 	ist, err := time.LoadLocation("Asia/Kolkata")
 	if err != nil {
 		ist = time.FixedZone("IST", 5*3600+30*60)
@@ -154,6 +155,7 @@ func EvaluateOne(ctx context.Context, sample SampleConversation, llmClient llm.C
 			ReasonCode:     sample.ReasonCode,
 			Language:       sample.Language,
 			ExpectedAction: sample.Gold.Action,
+			InfraError:     true,
 			FailureReason:  err.Error(),
 		}
 	}
@@ -183,8 +185,10 @@ func EvaluateOne(ctx context.Context, sample SampleConversation, llmClient llm.C
 	rejectedPins := map[string]bool{}
 
 	for _, turn := range sample.CustomerTurns {
+		turnStart := time.Now()
 		tr, err := eng.HandleCustomerMessage(ctx, conv.ID, turn)
 		if err != nil {
+			res.InfraError = true
 			res.FailureReason = err.Error()
 			return res
 		}
@@ -195,6 +199,22 @@ func EvaluateOne(ctx context.Context, sample SampleConversation, llmClient llm.C
 		}
 		for _, p := range tr.RejectedPincodes {
 			rejectedPins[p] = true
+		}
+
+		// Pace only turns that actually made a network/LLM call (deterministic opt_out/closed returns in <20ms).
+		if turnDelay > 0 {
+			elapsed := time.Since(turnStart)
+			if elapsed >= 20*time.Millisecond {
+				if wait := turnDelay - elapsed; wait > 0 {
+					select {
+					case <-time.After(wait):
+					case <-ctx.Done():
+						res.InfraError = true
+						res.FailureReason = ctx.Err().Error()
+						return res
+					}
+				}
+			}
 		}
 	}
 
@@ -212,7 +232,7 @@ func scoreAgainstGold(gold Gold, actual string, payload map[string]any, rejected
 	switch gold.Action {
 	case "reattempt":
 		if gold.DayOffset != nil {
-			if got, ok := payload["day_offset"].(int); !ok || got != *gold.DayOffset {
+			if got, ok := asInt(payload["day_offset"]); !ok || got != *gold.DayOffset {
 				return false, fmt.Sprintf("day_offset mismatch: expected=%d got=%v", *gold.DayOffset, payload["day_offset"])
 			}
 		}
@@ -235,4 +255,22 @@ func scoreAgainstGold(gold Gold, actual string, payload map[string]any, rejected
 		}
 	}
 	return true, ""
+}
+
+func asInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		if float64(int(n)) == n {
+			return int(n), true
+		}
+	case json.Number:
+		if i, err := n.Int64(); err == nil {
+			return int(i), true
+		}
+	}
+	return 0, false
 }
