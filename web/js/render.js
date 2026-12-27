@@ -65,7 +65,7 @@ export function formatTime(iso) {
 
 function statusBadge(status, humanTakeover = false) {
   const normalized = (status || 'open').toLowerCase();
-  const known = ['open', 'rescued', 'rto', 'escalated', 'opted_out'];
+  const known = ['open', 'resolved', 'rto', 'escalated', 'opted_out'];
   const cls = known.includes(normalized) ? `badge-${normalized}` : 'badge-default';
   const label = normalized.replace(/_/g, ' ');
   return el('span', { class: 'status-wrap' },
@@ -76,7 +76,7 @@ function statusBadge(status, humanTakeover = false) {
 
 export function renderKPIs(container, kpis) {
   const open = kpis?.open ?? '—';
-  const rescued = kpis?.rescued ?? '—';
+  const resolved = kpis?.resolved ?? '—';
   const rescueRate = kpis ? `${Number(kpis.rescue_rate_pct || 0).toFixed(1)}% rate` : '—';
   const rtoEsc = kpis ? `${(kpis.rto || 0) + (kpis.escalated || 0)}` : '—';
   const rtoSub = kpis ? `${kpis.rto || 0} RTO · ${kpis.escalated || 0} Esc` : '—';
@@ -86,7 +86,7 @@ export function renderKPIs(container, kpis) {
 
   const cards = [
     { label: 'Open NDRs', value: open, sub: 'Awaiting action' },
-    { label: 'Rescued', value: rescued, sub: rescueRate },
+    { label: 'Resolved', value: resolved, sub: rescueRate },
     { label: 'RTO / Escalated', value: rtoEsc, sub: rtoSub },
     { label: 'Cost / Rescue', value: costPerRescue, sub: totalCost },
     { label: 'LLM Calls Today', value: llmCalls, sub: 'Router metered' },

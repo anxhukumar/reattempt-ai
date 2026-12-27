@@ -9,7 +9,7 @@
 
 | Stakeholder | Role & Context | Core Need |
 | :--- | :--- | :--- |
-| **Ritu Malhotra (Head of Last-Mile Ops)** | Owns pilot RTO outcomes, brand retention, and unit economics | Cut pilot RTO rate from **31% to under 24%**, see live conversations and rescue metrics by Friday, and keep AI cost **under ₹10 per rescued shipment** for finance. |
+| **Ritu Malhotra (Head of Last-Mile Ops)** | Owns pilot RTO outcomes, brand retention, and unit economics | Cut pilot RTO rate from **31% to under 24%**, see live conversations and rescue metrics by Friday, and keep AI cost **under ₹10 per resolved shipment** for finance. |
 | **Fatima (NDR Desk Lead) & 40-Person Gurugram Desk** | Currently calls failed COD buyers manually from spreadsheets | Stop dialing routine NDRs too late; view every automated chat, handle unresponsive orders (after 1 reminder), and take over any conversation seamlessly. |
 | **Karan (TMS Engineer) & Couriers** | Runs the legacy TMS feeding the courier app | Respect 30 RPM/key limits, poll alongside flaky webhooks, validate pincodes before writes, and **never double-book re-attempts** (couriers get penalised). |
 | **End Customers (COD Buyers)** | Receive failed COD deliveries across India | Fast resolution within **30 minutes** on chat in **English**, **Hinglish (Roman)**, **Hindi (Devanagari)**, or **Tamil**. |
@@ -38,8 +38,8 @@
 * **First-Contact SLA:** Reach **100% of open NDRs within 30 minutes** of the failed attempt.
 
 ### Operational, Cost & Compliance Guardrails
-* **LLM Cost per Rescued Shipment:** Total LLM spend across *all* chats ÷ rescued shipments — **hard ceiling ≤ ₹10/rescued** (target: ₹0.50–₹2.50 with lightweight models).
-* **Desk Workload & Rescued %:** Track Contacted, Resolved, Rescued %, and Human Takeover / Escalation rate live on the Ops Console.
+* **LLM Cost per Resolved Shipment:** Total LLM spend across *all* chats ÷ resolved shipments — **hard ceiling ≤ ₹10/resolved** (target: ₹0.50–₹2.50 with lightweight models).
+* **Desk Workload & Resolved %:** Track Contacted, Resolved, Resolved %, and Human Takeover / Escalation rate live on the Ops Console.
 * **Zero-Tolerance Compliance:** 0 customer phone numbers or addresses sent to third-party AI APIs/logs, 100% immediate `STOP` opt-out execution, 0 refund/discount/free-delivery promises, and 0 duplicate courier bookings.
 
 ---
@@ -57,7 +57,7 @@
   * *Silence & Abuse:* Send **at most 1 reminder**, then hand off to the Gurugram desk; close politely on abuse.
 * **Deterministic Guardrails:** Mask phone numbers, names, and addresses in Go *before* LLM prompts and logs; intercept `STOP` pre-LLM to call `/opt-out` and lock the thread; block promises of refunds, discounts, or free delivery.
 * **Ops Console:** Filterable open/closed NDR list, full chat + per-shipment event timeline, **Human Takeover** (pauses AI), live KPI cards, and basic per-brand config.
-* **Offline Eval Harness:** Replay the 300 sample chats to report outcome accuracy and ₹ cost per rescued shipment.
+* **Offline Eval Harness:** Replay the 300 sample chats to report outcome accuracy and ₹ cost per resolved shipment.
 
 ### Non-Scope (Explicitly Deferred)
 * **Live WhatsApp Business API / Meta Template Approvals:** Exceeds 5-day pilot timeline; built behind a decoupled `Channel` interface so WhatsApp/Twilio plugs in cleanly post-pilot.

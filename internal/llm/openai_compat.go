@@ -13,6 +13,8 @@ import (
 	"github.com/anxhukumar/reattempt-ai/internal/config"
 )
 
+var geminiSkipThoughtSig = json.RawMessage(`{"google":{"thought_signature":"skip_thought_signature_validator"}}`)
+
 func (e *HTTPError) Error() string {
 	return fmt.Sprintf("llm provider %s returned %d: %s", e.Provider, e.StatusCode, e.Body)
 }
@@ -41,11 +43,47 @@ func NewOpenAICompatClient(cfg config.LLMProviderConfig, usdToINR float64) *Open
 // Name returns the configured name of the LLM provider.
 func (c *OpenAICompatClient) Name() string { return c.cfg.Name }
 
+func (c *OpenAICompatClient) isGemini() bool {
+	return strings.Contains(strings.ToLower(c.cfg.BaseURL), "googleapis.com") ||
+		strings.Contains(strings.ToLower(c.cfg.Name), "gemini")
+}
+
+// prepareMessages returns a provider-safe copy of msgs without mutating the caller's slice.
+// Gemini keeps extra_content verbatim;
+// non-Gemini providers strip extra_content so strict gateways don't reject unknown fields.
+func (c *OpenAICompatClient) prepareMessages(msgs []Message) []Message {
+	isGem := c.isGemini()
+	out := make([]Message, len(msgs))
+	for i, m := range msgs {
+		out[i] = m
+		if len(m.ToolCalls) == 0 {
+			continue
+		}
+		tcs := make([]ToolCall, len(m.ToolCalls))
+		hasSig := false
+		for j, tc := range m.ToolCalls {
+			if isGem {
+				if len(tc.ExtraContent) > 0 {
+					hasSig = true
+				}
+			} else {
+				tc.ExtraContent = nil
+			}
+			tcs[j] = tc
+		}
+		if isGem && m.Role == RoleAssistant && !hasSig {
+			tcs[0].ExtraContent = geminiSkipThoughtSig
+		}
+		out[i].ToolCalls = tcs
+	}
+	return out
+}
+
 // Chat sends a chat request to the provider and returns its response with token usage and estimated cost.
 func (c *OpenAICompatClient) Chat(ctx context.Context, req ChatRequest) (*ChatResponse, error) {
 	payload := map[string]any{
 		"model":       c.cfg.Model,
-		"messages":    req.Messages,
+		"messages":    c.prepareMessages(req.Messages),
 		"stream":      false, // Non-streaming avoids Gemini OpenAI-compat tool_calls quirks.
 		"temperature": req.Temperature,
 	}

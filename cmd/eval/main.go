@@ -160,7 +160,7 @@ func loadCompleted(path string, retryFailed bool) map[string]eval.CaseResult {
 }
 
 func printSummary(samples []eval.SampleConversation, results map[string]eval.CaseResult) {
-	var total, passed, rescued int
+	var total, passed, resolved int
 	var totalCost float64
 	byActionPass := map[string]int{}
 	byActionTot := map[string]int{}
@@ -181,8 +181,8 @@ func printSummary(samples []eval.SampleConversation, results map[string]eval.Cas
 			byActionPass[r.ExpectedAction]++
 			byLangPass[r.Language]++
 		}
-		if r.Rescued {
-			rescued++
+		if r.Resolved {
+			resolved++
 		}
 	}
 
@@ -191,14 +191,14 @@ func printSummary(samples []eval.SampleConversation, results map[string]eval.Cas
 		acc = (float64(passed) / float64(total)) * 100.0
 	}
 	costPerRescue := 0.0
-	if rescued > 0 {
-		costPerRescue = totalCost / float64(rescued)
+	if resolved > 0 {
+		costPerRescue = totalCost / float64(resolved)
 	}
 
 	fmt.Println("\n================ EVAL REPORT ================")
 	fmt.Printf("Total Evaluated : %d\n", total)
 	fmt.Printf("Outcome Accuracy: %d/%d (%.2f%%)\n", passed, total, acc)
-	fmt.Printf("Rescued Cases   : %d\n", rescued)
+	fmt.Printf("Resolved Cases   : %d\n", resolved)
 	fmt.Printf("Total LLM Spend : ₹%.4f\n", totalCost)
 	fmt.Printf("Cost / Rescue   : ₹%.4f (target <= ₹10.00)\n", costPerRescue)
 

@@ -25,9 +25,9 @@
   --status-open-bg: #FFF7ED;
   --status-open-border: #FED7AA;
 
-  --status-rescued-ink: #166534;
-  --status-rescued-bg: #F0FDF4;
-  --status-rescued-border: #BBF7D0;
+  --status-resolved-ink: #166534;
+  --status-resolved-bg: #F0FDF4;
+  --status-resolved-border: #BBF7D0;
 
   --status-rto-ink: #991B1B;
   --status-rto-bg: #FEF2F2;

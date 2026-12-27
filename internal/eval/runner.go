@@ -46,7 +46,7 @@ type CaseResult struct {
 	Passed         bool    `json:"passed"`
 	InfraError     bool    `json:"infra_error,omitempty"`
 	FailureReason  string  `json:"failure_reason,omitempty"`
-	Rescued        bool    `json:"rescued"`
+	Resolved       bool    `json:"resolved"`
 	CostINR        float64 `json:"cost_inr"`
 }
 
@@ -219,7 +219,7 @@ func EvaluateOne(ctx context.Context, sample SampleConversation, llmClient llm.C
 	}
 
 	res.ActualAction = lastAction
-	res.Rescued = lastAction == "reattempt" || lastAction == "address_update" || lastAction == "prepaid"
+	res.Resolved = lastAction == "reattempt" || lastAction == "address_update" || lastAction == "prepaid"
 	res.Passed, res.FailureReason = scoreAgainstGold(sample.Gold, lastAction, lastPayload, rejectedPins)
 	return res
 }

@@ -8,6 +8,8 @@ WHERE (sqlc.narg('ndr_status')::text IS NULL OR ndr_status = sqlc.narg('ndr_stat
       OR awb ILIKE '%' || sqlc.narg('search') || '%'
       OR customer_name ILIKE '%' || sqlc.narg('search') || '%'
       OR brand ILIKE '%' || sqlc.narg('search') || '%'
+      OR address_city ILIKE '%' || sqlc.narg('search') || '%'
+      OR address_pincode ILIKE '%' || sqlc.narg('search') || '%'
   )
 ORDER BY updated_at DESC, attempted_at DESC
 LIMIT $1 OFFSET $2;
@@ -146,7 +148,7 @@ WHERE idempotency_key = $1;
 -- name: GetKPIStats :one
 SELECT
     COUNT(*) FILTER (WHERE ndr_status = 'open')::bigint      AS open_count,
-    COUNT(*) FILTER (WHERE ndr_status = 'resolved')::bigint  AS rescued_count,
+    COUNT(*) FILTER (WHERE ndr_status = 'resolved')::bigint  AS resolved_count,
     COUNT(*) FILTER (WHERE ndr_status = 'rto')::bigint       AS rto_count,
     COUNT(*) FILTER (WHERE ndr_status = 'escalated')::bigint AS escalated_count,
     COUNT(*) FILTER (WHERE ndr_status = 'opted_out')::bigint AS opted_out_count,

@@ -22,18 +22,18 @@ func (s *Server) HandlerKPIs(w http.ResponseWriter, r *http.Request) {
 		RespondWithError(w, s.Logger, "failed fetching kpis", err, http.StatusInternalServerError)
 		return
 	}
-	totalResolvedBase := stats.RescuedCount + stats.RtoCount + stats.EscalatedCount + stats.OptedOutCount
+	totalResolvedBase := stats.ResolvedCount + stats.RtoCount + stats.EscalatedCount + stats.OptedOutCount
 	var rescueRate, costPerRescue float64
 	if totalResolvedBase > 0 {
-		rescueRate = (float64(stats.RescuedCount) / float64(totalResolvedBase)) * 100.0
+		rescueRate = (float64(stats.ResolvedCount) / float64(totalResolvedBase)) * 100.0
 	}
-	if stats.RescuedCount > 0 {
-		costPerRescue = stats.TotalCostInr / float64(stats.RescuedCount)
+	if stats.ResolvedCount > 0 {
+		costPerRescue = stats.TotalCostInr / float64(stats.ResolvedCount)
 	}
 
 	_ = RespondWithJSON(w, http.StatusOK, map[string]any{
 		"open":                stats.OpenCount,
-		"rescued":             stats.RescuedCount,
+		"resolved":            stats.ResolvedCount,
 		"rto":                 stats.RtoCount,
 		"escalated":           stats.EscalatedCount,
 		"opted_out":           stats.OptedOutCount,

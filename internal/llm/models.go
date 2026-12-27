@@ -55,9 +55,10 @@ type Message struct {
 
 // ToolCall represents a function call requested by the LLM.
 type ToolCall struct {
-	ID       string           `json:"id"`
-	Type     string           `json:"type"`
-	Function ToolCallFunction `json:"function"`
+	ID           string           `json:"id"`
+	Type         string           `json:"type"`
+	Function     ToolCallFunction `json:"function"`
+	ExtraContent json.RawMessage  `json:"extra_content,omitempty"`
 }
 
 // ToolCallFunction contains the function name and arguments requested by the LLM.

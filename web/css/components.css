@@ -101,7 +101,7 @@
 }
 
 .sse-pill.is-live .sse-dot {
-  background: var(--status-rescued-ink);
+  background: var(--status-resolved-ink);
 }
 
 /* KPI Strip */
@@ -309,10 +309,10 @@
   border-color: var(--status-open-border);
 }
 
-.badge-rescued {
-  color: var(--status-rescued-ink);
-  background: var(--status-rescued-bg);
-  border-color: var(--status-rescued-border);
+.badge-resolved {
+  color: var(--status-resolved-ink);
+  background: var(--status-resolved-bg);
+  border-color: var(--status-resolved-border);
 }
 
 .badge-rto {
