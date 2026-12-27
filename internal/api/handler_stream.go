@@ -33,7 +33,7 @@ func (s *Server) serveSSE(w http.ResponseWriter, r *http.Request, topic realtime
 	defer cancel()
 
 	// Send immediate connected heartbeat.
-	fmt.Fprintf(w, "event: connected\ndata: {\"topic\":%q}\n\n", topic)
+	fmt.Fprintf(w, "event: connected\ndata: {\"topic\":%q}\n\n", topic) // #nosec G705 -- text/event-stream, topic is quoted
 	flusher.Flush()
 
 	heartbeat := time.NewTicker(20 * time.Second)

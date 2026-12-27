@@ -48,11 +48,11 @@ func (s *Server) HandlerKPIs(w http.ResponseWriter, r *http.Request) {
 // HandlerListShipments returns a paginated, filtered list of NDR shipments for the ops queue.
 func (s *Server) HandlerListShipments(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	limit, _ := strconv.Atoi(q.Get("limit"))
+	limit, _ := strconv.ParseInt(q.Get("limit"), 10, 32)
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	offset, _ := strconv.Atoi(q.Get("offset"))
+	offset, _ := strconv.ParseInt(q.Get("offset"), 10, 32)
 	if offset < 0 {
 		offset = 0
 	}

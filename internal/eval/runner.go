@@ -51,7 +51,7 @@ type CaseResult struct {
 }
 
 func LoadDataset(path string) ([]SampleConversation, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- operator-supplied dataset path
 	if err != nil {
 		return nil, err
 	}

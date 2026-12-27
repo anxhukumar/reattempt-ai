@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"strings"
 	"time"
 
@@ -312,8 +313,8 @@ func (e *Engine) HandleCustomerMessage(ctx context.Context, convID, rawText stri
 			return nil, fmt.Errorf("llm chat step %d: %w", step, err)
 		}
 
-		totalIn += int32(resp.Usage.PromptTokens)
-		totalOut += int32(resp.Usage.CompletionTokens)
+		totalIn += toInt32(resp.Usage.PromptTokens)
+		totalOut += toInt32(resp.Usage.CompletionTokens)
 		totalCost += resp.Usage.CostINR
 
 		if clean := strings.TrimSpace(resp.Content); clean != "" && !LooksLikeJSON(clean) {
@@ -784,6 +785,17 @@ func (e *Engine) publishGlobal(evtType realtime.EventType, payload any) {
 	if e.broker != nil {
 		e.broker.Publish(realtime.TopicGlobal, realtime.Event{Type: evtType, Payload: payload})
 	}
+}
+
+// toInt32 clamps n to the range [0, math.MaxInt32].
+func toInt32(n int) int32 {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int32(n)
 }
 
 func randomHex(n int) string {
