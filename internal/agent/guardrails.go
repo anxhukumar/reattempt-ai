@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -188,7 +189,6 @@ func (r *Redactor) maskGeoLabelsLocked(text string) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range matches {
-		// m[0]:m[1] = full match; m[6]:m[7] = group 3 (the actual place/landmark value).
 		b.WriteString(text[last:m[6]])
 
 		rawVal := text[m[6]:m[7]]
@@ -305,4 +305,16 @@ func SanitizeCodeLeak(reply, lang string) (string, bool) {
 		return OffTopicFallback(lang), true
 	}
 	return reply, false
+}
+
+// LooksLikeJSON reports whether an LLM reply is raw JSON (e.g., an echoed tool response like {"ok":true}).
+func LooksLikeJSON(s string) bool {
+	t := strings.TrimSpace(s)
+	if len(t) < 2 {
+		return false
+	}
+	if (t[0] == '{' && t[len(t)-1] == '}') || (t[0] == '[' && t[len(t)-1] == ']') {
+		return json.Valid([]byte(t))
+	}
+	return false
 }
